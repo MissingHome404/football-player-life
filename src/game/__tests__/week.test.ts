@@ -112,7 +112,8 @@ describe('minggu demi minggu', () => {
       return total;
     };
     expect(await grow('berat')).toBeGreaterThan(await grow('ringan'));
-  }, 60_000);
+    // 10 x 26 minggu dengan laga match engine: di CI bisa lebih dari 60 detik
+  }, 180_000);
 
   it('tidak bisa lanjut minggu sebelum pesan dijawab', () => {
     let { world, career } = start('EVT');

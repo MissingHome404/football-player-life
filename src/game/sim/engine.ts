@@ -46,7 +46,7 @@ import { playTraits, traitK } from './traits';
 import { ROLE_DUTIES, aiFamiliarity, mentalityLabel, type Tactic, type TacticK } from './tactics';
 
 /** Naik setiap kali hasil mesin berubah untuk input yang sama (tayangan ulang lama tidak cocok lagi) */
-export const ENGINE_VERSION = 34;
+export const ENGINE_VERSION = 35;
 
 export const PITCH_W = 105;
 export const PITCH_H = 68;
@@ -152,6 +152,9 @@ export const POLICY_KEYS = [
   'dTk', 'dTkCov', 'dTkBeh', 'dGap', 'dHigh', 'd2', 'dHelp',
   // v34 tanpa bola saat menyerang: seberapa sering lari ke belakang garis, seberapa sering striker turun menjemput bola
   'oRun', 'oChk',
+  // v35 situasi: tembak / oper saat ditekan, membawa bola di sepertiga sendiri, menjegal di kotak sendiri,
+  // oper aman menurut skor (unggul = simpan bola, tertinggal = lebih langsung)
+  'shPress', 'paPress', 'caOwn', 'dTkBox', 'paGs',
 ] as const;
 export type PolicyKey = (typeof POLICY_KEYS)[number];
 export type Policy = Record<PolicyKey, number>;
@@ -160,7 +163,7 @@ export const POLICY_SCALE: Policy = {
   sh: 0.05, shV: 0.1, shFar: 0.05, pa: 0.05, paProg: 0.1, paOpen: 0.006, paRisk: 0.1, paXg: 0.1, paAir: 0.05, paBack: 0.05,
   paKeep: 0.05, paRun: 0.05, paFin: 0.05, cr: 0.05, th: 0.05, thRisk: 0.1, ca: 0.05, caSpace: 0.005, caPress: 0.05,
   caFin: 0.05, to: 0.05, cl: 0.05, hold: 0.1, dTk: 0.1, dTkCov: 0.1, dTkBeh: 0.1, dGap: 0.4, dHigh: 3, d2: 0.3, dHelp: 0.15,
-  oRun: 0.15, oChk: 0.2,
+  oRun: 0.15, oChk: 0.2, shPress: 0.05, paPress: 0.05, caOwn: 0.05, dTkBox: 0.1, paGs: 0.05,
 };
 export const zeroPolicy = (): Policy => Object.fromEntries(POLICY_KEYS.map((k) => [k, 0])) as Policy;
 /** v34 kebijakan per kelompok posisi: belakang (kiper & bek), tengah, depan (winger & striker) */
@@ -181,6 +184,7 @@ export const RL_V33: Policy = {
   th: -0.00185, thRisk: -0.05944, ca: 0.13605, caSpace: 0.00301, caPress: 0.04135, caFin: 0.10747, to: 0.12126,
   cl: 0.01998, hold: -0.00437,
   dTk: 0, dTkCov: 0, dTkBeh: 0, dGap: 0, dHigh: 0, d2: 0, dHelp: 0, oRun: 0, oChk: 0,
+  shPress: 0, paPress: 0, caOwn: 0, dTkBox: 0, paGs: 0,
 };
 /**
  * v34 latihan bersama serangan + pertahanan + gerak tanpa bola (32 bobot), aturan baru (rumput, tendangan bebas
@@ -192,8 +196,21 @@ export const RL_V34: Policy = {
   th: -0.03997, thRisk: -0.23351, ca: 0.1442, caSpace: -0.01157, caPress: -0.0121, caFin: 0.11747, to: 0.23738,
   cl: -0.04656, hold: 0.09729, dTk: 0.04595, dTkCov: 0.26185, dTkBeh: -0.21074, dGap: 1.47923, dHigh: -0.20567,
   d2: 0.25234, dHelp: 0.00153, oRun: -0.22158, oChk: -0.31284,
+  shPress: 0, paPress: 0, caOwn: 0, dTkBox: 0, paGs: 0,
 };
-export const RL_POLICY: PolicySet = policySet(RL_V34);
+/**
+ * v35 + 5 bobot per situasi (ditekan, sepertiga sendiri, kotak sendiri, skor), 140 iterasi x 80 laga cermin dari
+ * RL_V34 (STYLE=2). Vs RL_V34: +0,077 gol/laga (SE 0,031, 2000 laga).
+ */
+export const RL_V35: Policy = {
+  sh: -0.23474, shV: -0.18448, shFar: -0.02529, pa: -0.16131, paProg: -0.8, paOpen: -0.01193, paRisk: 0.11127,
+  paXg: 0.17941, paAir: -0.31497, paBack: 0.10507, paKeep: 0.21728, paRun: -0.24403, paFin: 0.09543, cr: -0.12214,
+  th: -0.00687, thRisk: -0.30006, ca: 0.1292, caSpace: -0.00988, caPress: -0.02731, caFin: 0.16102, to: 0.20953,
+  cl: 0.01913, hold: 0.13188, dTk: 0.09405, dTkCov: 0.15155, dTkBeh: -0.16942, dGap: 1.70862, dHigh: 2.99917,
+  d2: 0.53571, dHelp: 0.07128, oRun: -0.40802, oChk: -0.22503, shPress: -0.03904, paPress: 0.03532, caOwn: -0.02809,
+  dTkBox: 0.01984, paGs: -0.02138,
+};
+export const RL_POLICY: PolicySet = policySet(RL_V35);
 
 /** Angka penyetel hasil laga (dikalibrasi lewat scripts/engine.ts) */
 export const TUNE = {
@@ -3647,6 +3664,7 @@ export class Match {
     const P = this.pol[side][policyGroup(c.p.slot)];
     const L = TUNE.rl > 0 ? this.smart(c, a.dec, a.vis, a.ant) * TUNE.rl : 0;
     const fin = fx > 70 ? 1 : 0;
+    const gsNow = clamp(this.score[side] - this.score[1 - side], -1, 1);
 
     // ruang di depan: lawan terdekat di koridor selebar 14 m ke arah gawang lawan
     let space = 20;
@@ -3669,7 +3687,7 @@ export class Match {
       const xg = this.xgAt(fx, fy);
       const v =
         this.shotProb(c, fx, fy, pressure) * TUNE.shootV * k.shoot * (1 + rk.shoot) * Math.max(0.2, 1 + L * P.shV) +
-        L * (P.sh + (distGoal > 22 ? P.shFar : 0)) -
+        L * (P.sh + (distGoal > 22 ? P.shFar : 0) + pressure * P.shPress) -
         // pemain yang frustrasi lebih nekat menembak dari jauh
         (distGoal > 22 ? 0.14 - a.lon * 0.009 - rk.long - c.frus * 0.1 : 0) +
         (distGoal < 20 ? 0.12 : 0) +
@@ -3715,7 +3733,7 @@ export class Match {
         (prog / progW) * k.prog * cp * Math.max(0, 1 + L * P.paProg) +
         Math.min(open, 8) * (0.03 + L * P.paOpen) -
         risk * (cross ? 0.2 : air ? 0.3 : TUNE.risk) * (fx > 70 ? 0.6 : 1) * k.risk * daring * Math.max(0.2, 1 + L * P.paRisk) +
-        L * (P.pa + (air && !cross ? P.paAir : 0) + (progress < 0 ? P.paBack : 0) + (safe ? P.paKeep : 0) + (m.run > 0 ? P.paRun : 0) + fin * P.paFin) -
+        L * (P.pa + (air && !cross ? P.paAir : 0) + (progress < 0 ? P.paBack : 0) + (safe ? P.paKeep + gsNow * P.paGs : 0) + (m.run > 0 ? P.paRun : 0) + fin * P.paFin + pressure * P.paPress) -
         (d > 30 ? 0.12 : 0) +
         (air ? k.long + rk.direct * (d > 28 ? 1 : 0.3) : 0) +
         this.xgAt(mfx, mfy) * TUNE.xgPassW * clamp(open / 4, 0.3, 1.2) * danger * Math.max(0, 1 + L * P.paXg) +
@@ -3802,7 +3820,7 @@ export class Match {
       const [cv, ctx, cty] = this.bestCarry(c, fx, fy, progW);
       const v =
         carryB + k.drib + rk.carry + flair + cv + Math.min(space, 15) * (TUNE.carrySpace + L * P.caSpace) - pressure * 0.25 - corner + indiv + flank * 0.5 +
-        L * (P.ca + pressure * P.caPress + fin * P.caFin) +
+        L * (P.ca + pressure * P.caPress + fin * P.caFin + (fx < 35 ? P.caOwn : 0)) +
         (TUNE.teamSmart > 0 ? selfish * (pressure > 0 ? 1.5 : 0) : selfish);
       options.push([v + noise(), () => this.dribble(c, ctx, cty, space)]);
       // melewati lawan yang menghadang (take-on): winger dengan dribbling, flair, bravery, technique
@@ -5159,7 +5177,7 @@ export class Match {
         const cover = this.mates(d.side).some(
           (t) => t !== d && t.p.slot !== 'GK' && t.on && this.fx(d.side, t.x) < gf && Math.hypot(t.x - c.x, t.y - c.y) < 12,
         );
-        const q = 1 + dl * (dp.dTk + (cover ? dp.dTkCov : 0) + (fromBehind ? dp.dTkBeh : 0));
+        const q = 1 + dl * (dp.dTk + (cover ? dp.dTkCov : 0) + (fromBehind ? dp.dTkBeh : 0) + (this.inBox(d.side, c.x, c.y) ? dp.dTkBox : 0));
         if (q < 1 && !this.rng.chance(clamp(q, 0.05, 1))) {
           d.cool = 0.35;
           continue;

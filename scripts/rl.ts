@@ -25,7 +25,7 @@ const pool = w.clubs.filter((c) => LEAGUES.includes(c.leagueId)).map((c) => c.id
 const GROUPS = process.env.SPLIT === '1';
 const K = POLICY_KEYS.length;
 const D = GROUPS ? K * POLICY_GROUPS.length : K;
-// FREEZE=pa,ca,...: bobot ini dikunci di 0 (tidak dilatih), mis. supaya RL tidak menggeser gaya main (oper vs dribel)
+// FREEZE=pa,ca,...: bobot ini tidak dilatih (tetap di nilai awal, atau 0 kalau ZEROFROZEN=1)
 const FREEZE = new Set((process.env.FREEZE ?? '').split(',').filter(Boolean));
 const frozen = (d: number) => FREEZE.has(POLICY_KEYS[d % K]);
 
@@ -134,7 +134,7 @@ async function train() {
     console.log(`target passes/team ${target.toFixed(1)}`);
   }
   const out = process.env.OUT ?? 'rl-policy.json';
-  const z = toZ(load(process.env.START)).map((x, d) => (frozen(d) ? 0 : x));
+  const z = toZ(load(process.env.START)).map((x, d) => (frozen(d) && process.env.ZEROFROZEN === '1' ? 0 : x));
   const m = new Array(D).fill(0), v = new Array(D).fill(0);
   const b1 = 0.9, b2 = 0.999;
   const t0 = Date.now();
