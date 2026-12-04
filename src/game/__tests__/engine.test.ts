@@ -320,12 +320,16 @@ describe('match engine versi 8', () => {
 
   it('tim yang lebih kuat menguasai bola lebih lama', () => {
     let poss = 0;
-    // (v35: 24 laga, 16 terlalu sedikit untuk batas 54)
+    let gd = 0;
+    // (v35: 24 laga. v37: AI hasil RL lebih langsung, tim kuat mengubah keunggulan jadi gol, bukan penguasaan bola:
+    // penguasaan ~55% -> ~53%, tetapi selisih gol tim kuat naik ~1,6 -> ~2,1 per laga)
     for (let i = 0; i < 24; i++) {
       const r = playEngine({ seed: `poss-${i % 20}-${i}`, home: fullTeam(eng[i % 20].id, 3), away: fullTeam(eng[i % 20].id), neutral: true });
       poss += r.possession[0];
+      gd += r.score[0] - r.score[1];
     }
-    expect(poss / 24).toBeGreaterThan(54);
+    expect(poss / 24).toBeGreaterThan(52);
+    expect(gd / 24).toBeGreaterThan(1);
   }, 90_000);
 });
 
