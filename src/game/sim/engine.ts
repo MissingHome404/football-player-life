@@ -96,15 +96,19 @@ const rollTime = (v0: number, s: number): number => {
   const a = rollDec();
   const c = grassK();
   if (c <= 0) return (v0 - Math.sqrt(Math.max(0, v0 * v0 - 2 * a * s))) / a;
-  if (s >= rollDist(v0, 0)) return rollTimeTo(v0, 0);
-  // kecepatan saat sudah menempuh s (cari dengan bagi dua), lalu waktunya
-  let lo = 0, hi = v0;
-  for (let i = 0; i < 18; i++) {
-    const mid = (lo + hi) / 2;
-    if (rollDist(v0, mid) > s) lo = mid;
-    else hi = mid;
+  const stop = rollTimeTo(v0, 0);
+  const k = v0 + a / c;
+  // jarak tempuh x(t) = k(1 - e^-ct)/c - (a/c)t (cekung): Newton dari kiri selalu mendekat tanpa melewati akar
+  let t = Math.min(stop, s / Math.max(v0, 0.1));
+  for (let i = 0; i < 4; i++) {
+    const e = Math.exp(-c * t);
+    const v = k * e - a / c;
+    if (v <= 0.05) return stop;
+    const x = (k * (1 - e)) / c - (a / c) * t;
+    t += (s - x) / v;
+    if (t >= stop) return stop;
   }
-  return rollTimeTo(v0, (lo + hi) / 2);
+  return t;
 };
 /** v31b hambatan udara bola di udara (per meter): umpan jauh melambat di udara, tidak melesat terus */
 const DRAG = 0.006;
