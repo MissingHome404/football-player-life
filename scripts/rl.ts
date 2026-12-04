@@ -28,6 +28,9 @@ const D = GROUPS ? K * POLICY_GROUPS.length : K;
 // FREEZE=pa,ca,...: bobot ini tidak dilatih (tetap di nilai awal, atau 0 kalau ZEROFROZEN=1)
 const FREEZE = new Set((process.env.FREEZE ?? '').split(',').filter(Boolean));
 const frozen = (d: number) => FREEZE.has(POLICY_KEYS[d % K]);
+// SHARED=pa,ca,... (dengan SPLIT=1): bobot ini tetap sama untuk semua kelompok posisi (gangguan yang sama di tiap kelompok)
+const SHARED = new Set((process.env.SHARED ?? '').split(',').filter(Boolean));
+const tied = (d: number) => GROUPS && d >= K && SHARED.has(POLICY_KEYS[d % K]);
 
 // angka acak deterministik (mulberry32 + Box-Muller)
 let rs = Number(process.env.SEED ?? 33) >>> 0;
@@ -134,18 +137,35 @@ async function train() {
     console.log(`target passes/team ${target.toFixed(1)}`);
   }
   const out = process.env.OUT ?? 'rl-policy.json';
+  // POOL=zero,ship,a.json,...: lawan tetap untuk latihan (lebih tahan terhadap gaya main yang berputar-putar)
+  const opps = (process.env.POOL ?? '').split(',').filter(Boolean).map((f) => load(f));
   const z = toZ(load(process.env.START)).map((x, d) => (frozen(d) && process.env.ZEROFROZEN === '1' ? 0 : x));
   const m = new Array(D).fill(0), v = new Array(D).fill(0);
   const b1 = 0.9, b2 = 0.999;
   const t0 = Date.now();
   for (let it = 1; it <= iters; it++) {
-    const eps = Array.from({ length: pairs }, () => Array.from({ length: D }, (_, d) => (frozen(d) ? 0 : gauss())));
+    const eps = Array.from({ length: pairs }, () => {
+      const e = Array.from({ length: D }, (_, d) => (frozen(d) || tied(d) ? 0 : gauss()));
+      for (let d = K; d < D; d++) if (tied(d) && !frozen(d)) e[d] = e[d % K];
+      return e;
+    });
     const res = await Promise.all(
       eps.map(async (e, i) => {
         const plus = toPolicy(z.map((x, d) => x + sigma * e[d]));
         const minus = toPolicy(z.map((x, d) => x - sigma * e[d]));
         const ds = [];
-        for (let c = 0; c < clubs; c++) ds.push(await duel(`rl${it}-${i}-${c}`, pick(), plus, minus));
+        for (let c = 0; c < clubs; c++) {
+          const seed = `rl${it}-${i}-${c}`;
+          const club = pick();
+          if (!opps.length) {
+            ds.push(await duel(seed, club, plus, minus));
+            continue;
+          }
+          // POOL: +/- masing-masing melawan lawan tetap yang sama (angka acak sama), bukan saling berhadapan
+          const opp = opps[(it + i + c) % opps.length];
+          const [a, b] = await Promise.all([duel(seed, club, plus, opp), duel(seed, club, minus, opp)]);
+          ds.push({ R: (a.R - b.R) / 2, dp: (a.dp - b.dp) / 2, pass: (a.pass + b.pass) / 2, fouls: (a.fouls + b.fouls) / 2 });
+        }
         const avg = (f: (d: (typeof ds)[number]) => number) => ds.reduce((s, d) => s + f(d), 0) / ds.length;
         return { R: avg((d) => d.R), dp: avg((d) => d.dp), pass: avg((d) => d.pass), fouls: avg((d) => d.fouls) };
       }),

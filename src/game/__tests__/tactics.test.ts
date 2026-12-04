@@ -3395,3 +3395,35 @@ describe('match engine versi 36: RL per posisi & posisi menawarkan diri', () => 
     expect(run('sup36b', wide)).toEqual(run('sup36b', z));
   }, 60_000);
 });
+
+describe('match engine versi 37: RL posisi bertahan tanpa bola', () => {
+  it('gelandang cerdas yang dilatih rapat berdiri lebih dekat ke lini belakang saat bertahan; pemain bodoh tidak terpengaruh', () => {
+    type B = { side: 0 | 1; on: boolean; x: number; p: { slot: string } };
+    type V = { owner: B | null; bodies: B[]; done: boolean; pol: PolicySet[]; step(): void; fx(side: 0 | 1, x: number): number };
+    const run = (seed: string, pol: Policy, dumb = false) => {
+      const h = side(eng[6].id, clubTactic(eng[6]));
+      const a = side(eng[13].id, clubTactic(eng[13]));
+      if (dumb) for (const p of [...h.xi, ...(h.bench ?? []), ...a.xi, ...(a.bench ?? [])]) p.a = { ...p.a, ant: 1, pos: 1, dec: 1 };
+      const m = new Match({ seed, home: h, away: a }) as unknown as V;
+      m.pol = [policySet(pol), policySet(pol)];
+      let gap = 0, n = 0, k = 0;
+      while (!m.done) {
+        m.step();
+        const o = m.owner;
+        if (++k % 10 || !o || o.p.slot === 'GK') continue;
+        const s = (1 - o.side) as 0 | 1;
+        const team = m.bodies.filter((b) => b.side === s && b.on);
+        const mids = team.filter((b) => isCentralMid(b.p.slot as never)).map((b) => m.fx(s, b.x));
+        const defs = team.filter((b) => isDef(b.p.slot as never)).map((b) => m.fx(s, b.x));
+        if (!mids.length || !defs.length) continue;
+        gap += mids.reduce((x, y) => x + y, 0) / mids.length - defs.reduce((x, y) => x + y, 0) / defs.length;
+        n++;
+      }
+      return { gap: gap / n, score: (m as unknown as Match).score.join('-') };
+    };
+    const z = zeroPolicy();
+    const tight = { ...z, dComp: 8 };
+    expect(run('comp37', tight).gap).toBeLessThan(run('comp37', z).gap - 1);
+    expect(run('comp37b', tight, true)).toEqual(run('comp37b', z, true));
+  }, 60_000);
+});
