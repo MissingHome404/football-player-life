@@ -46,7 +46,7 @@ import { playTraits, traitK } from './traits';
 import { ROLE_DUTIES, aiFamiliarity, mentalityLabel, type Tactic, type TacticK } from './tactics';
 
 /** Naik setiap kali hasil mesin berubah untuk input yang sama (tayangan ulang lama tidak cocok lagi) */
-export const ENGINE_VERSION = 35;
+export const ENGINE_VERSION = 36;
 
 export const PITCH_W = 105;
 export const PITCH_H = 68;
@@ -155,6 +155,9 @@ export const POLICY_KEYS = [
   // v35 situasi: tembak / oper saat ditekan, membawa bola di sepertiga sendiri, menjegal di kotak sendiri,
   // oper aman menurut skor (unggul = simpan bola, tertinggal = lebih langsung)
   'shPress', 'paPress', 'caOwn', 'dTkBox', 'paGs',
+  // v36 menawarkan diri saat tim menguasai bola: jarak dukungan di depan / di belakang pembawa bola, lebar ke samping,
+  // seberapa kuat pemain menuju titik dukungan itu
+  'sFwd', 'sBack', 'sWide', 'sW',
 ] as const;
 export type PolicyKey = (typeof POLICY_KEYS)[number];
 export type Policy = Record<PolicyKey, number>;
@@ -163,7 +166,8 @@ export const POLICY_SCALE: Policy = {
   sh: 0.05, shV: 0.1, shFar: 0.05, pa: 0.05, paProg: 0.1, paOpen: 0.006, paRisk: 0.1, paXg: 0.1, paAir: 0.05, paBack: 0.05,
   paKeep: 0.05, paRun: 0.05, paFin: 0.05, cr: 0.05, th: 0.05, thRisk: 0.1, ca: 0.05, caSpace: 0.005, caPress: 0.05,
   caFin: 0.05, to: 0.05, cl: 0.05, hold: 0.1, dTk: 0.1, dTkCov: 0.1, dTkBeh: 0.1, dGap: 0.4, dHigh: 3, d2: 0.3, dHelp: 0.15,
-  oRun: 0.15, oChk: 0.2, shPress: 0.05, paPress: 0.05, caOwn: 0.05, dTkBox: 0.1, paGs: 0.05,
+  oRun: 0.15, oChk: 0.2, shPress: 0.05, paPress: 0.05, caOwn: 0.05, dTkBox: 0.1, paGs: 0.05, sFwd: 1.5, sBack: 1.5,
+  sWide: 1.5, sW: 0.15,
 };
 export const zeroPolicy = (): Policy => Object.fromEntries(POLICY_KEYS.map((k) => [k, 0])) as Policy;
 /** v34 kebijakan per kelompok posisi: belakang (kiper & bek), tengah, depan (winger & striker) */
@@ -184,7 +188,7 @@ export const RL_V33: Policy = {
   th: -0.00185, thRisk: -0.05944, ca: 0.13605, caSpace: 0.00301, caPress: 0.04135, caFin: 0.10747, to: 0.12126,
   cl: 0.01998, hold: -0.00437,
   dTk: 0, dTkCov: 0, dTkBeh: 0, dGap: 0, dHigh: 0, d2: 0, dHelp: 0, oRun: 0, oChk: 0,
-  shPress: 0, paPress: 0, caOwn: 0, dTkBox: 0, paGs: 0,
+  shPress: 0, paPress: 0, caOwn: 0, dTkBox: 0, paGs: 0, sFwd: 0, sBack: 0, sWide: 0, sW: 0,
 };
 /**
  * v34 latihan bersama serangan + pertahanan + gerak tanpa bola (32 bobot), aturan baru (rumput, tendangan bebas
@@ -196,7 +200,7 @@ export const RL_V34: Policy = {
   th: -0.03997, thRisk: -0.23351, ca: 0.1442, caSpace: -0.01157, caPress: -0.0121, caFin: 0.11747, to: 0.23738,
   cl: -0.04656, hold: 0.09729, dTk: 0.04595, dTkCov: 0.26185, dTkBeh: -0.21074, dGap: 1.47923, dHigh: -0.20567,
   d2: 0.25234, dHelp: 0.00153, oRun: -0.22158, oChk: -0.31284,
-  shPress: 0, paPress: 0, caOwn: 0, dTkBox: 0, paGs: 0,
+  shPress: 0, paPress: 0, caOwn: 0, dTkBox: 0, paGs: 0, sFwd: 0, sBack: 0, sWide: 0, sW: 0,
 };
 /**
  * v35 + 5 bobot per situasi (ditekan, sepertiga sendiri, kotak sendiri, skor), 140 iterasi x 80 laga cermin dari
@@ -208,9 +212,22 @@ export const RL_V35: Policy = {
   th: -0.00687, thRisk: -0.30006, ca: 0.1292, caSpace: -0.00988, caPress: -0.02731, caFin: 0.16102, to: 0.20953,
   cl: 0.01913, hold: 0.13188, dTk: 0.09405, dTkCov: 0.15155, dTkBeh: -0.16942, dGap: 1.70862, dHigh: 2.99917,
   d2: 0.53571, dHelp: 0.07128, oRun: -0.40802, oChk: -0.22503, shPress: -0.03904, paPress: 0.03532, caOwn: -0.02809,
-  dTkBox: 0.01984, paGs: -0.02138,
+  dTkBox: 0.01984, paGs: -0.02138, sFwd: 0, sBack: 0, sWide: 0, sW: 0,
 };
-export const RL_POLICY: PolicySet = policySet(RL_V35);
+/**
+ * v36 bobot bertahan & lari tanpa bola dipisah per kelompok posisi (SPLIT=1, bobot dengan bola tetap RL_V35):
+ * 120 iterasi x 80 laga cermin. Vs RL_V35: +0,066 gol/laga (SE 0,030, 2000 laga). Bek lebih berani menjegal dan
+ * menunggu lebih dalam sebelum menekan, gelandang lebih sering jadi penekan kedua dan lebih jarang lari ke depan.
+ */
+export const RL_V36: PolicySet = {
+  back: { ...RL_V35, dTk: 0.19, dTkCov: 0.15336, dTkBeh: -0.13104, dGap: 1.36947, dHigh: 5.65032, d2: 0.43772,
+    dHelp: 0.20034, oRun: -0.20973, oChk: -0.13294, dTkBox: -0.02127 },
+  mid: { ...RL_V35, dTk: 0.04768, dTkCov: 0.18444, dTkBeh: -0.22142, dGap: 1.62518, dHigh: 0.40579, d2: 0.7924,
+    dHelp: 0.27861, oRun: -0.48616, oChk: -0.49046, dTkBox: -0.02244 },
+  front: { ...RL_V35, dTk: 0.05237, dTkCov: 0.14354, dTkBeh: -0.13314, dGap: 1.72888, dHigh: 2.95994, d2: 0.80918,
+    dHelp: 0.05809, oRun: -0.32576, oChk: -0.39148, dTkBox: 0.1135 },
+};
+export const RL_POLICY: PolicySet = RL_V36;
 
 /** Angka penyetel hasil laga (dikalibrasi lewat scripts/engine.ts) */
 export const TUNE = {
@@ -2193,11 +2210,15 @@ export class Match {
     let prev = 0;
     near.forEach((b, i) => {
       const back = near.length > 1 ? i === 0 : this.fx(side, b.x) < ofx;
+      // v36 jarak & lebar dukungan hasil RL (0 = v35: 6 m di belakang / 8 m di depan, 10 m ke samping)
+      const [sp, sl] = this.opol(b);
+      const dx = back ? -clamp(6 + sl * sp.sBack, 2, 14) : clamp(8 + sl * sp.sFwd, 3, 16);
+      const wd = clamp(10 + sl * sp.sWide, 4, 18);
       let f = Math.sign(this.fy(side, b.y) - ofy) || 1;
       if (i === 1 && f === prev) f = -f;
-      if (ofy + f * 10 < 3 || ofy + f * 10 > 65) f = -f;
+      if (ofy + f * wd < 3 || ofy + f * wd > 65) f = -f;
       prev = f;
-      res.set(b, [clamp(ofx + (back ? -6 : 8), 3, oppLine - 1), clamp(ofy + f * 10, 3, 65)]);
+      res.set(b, [clamp(ofx + dx, 3, oppLine - 1), clamp(ofy + f * wd, 3, 65)]);
     });
     return res;
   }
@@ -2217,7 +2238,8 @@ export class Match {
     }
     const su = support?.get(b);
     if (su) {
-      const w = clamp(TUNE.support * disc * (0.35 + 0.65 * tq), 0, 1);
+      const [sp, sl] = this.opol(b);
+      const w = clamp(TUNE.support * disc * (0.35 + 0.65 * tq) * Math.max(0, 1 + sl * sp.sW), 0, 1);
       x += (su[0] - x) * w;
       y += (su[1] - y) * w;
     }
