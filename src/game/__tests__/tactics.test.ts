@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { generateWorld } from '../gen/world';
 import { squadOf } from '../sim/season';
-import { Match, POLICY_GROUPS, POLICY_KEYS, POLICY_SCALE, RL_POLICY, TUNE, airDrag, duelP, engineAttrs, minutesPlayed, pickXI, policySet, rollV0, stepBall, topSpeed, zeroPolicy, type ETeam, type Policy } from '../sim/engine';
+import { Match, POLICY_GROUPS, POLICY_KEYS, POLICY_SCALE, RL_POLICY, TUNE, airDrag, duelP, engineAttrs, minutesPlayed, pickXI, policySet, rollV0, stepBall, topSpeed, zeroPolicy, type ETeam, type Policy, type PolicySet } from '../sim/engine';
 import { FORMATIONS, isCB, isCentralMid, isDef, isST, isWideMid, isWing } from '../sim/formation';
 import { POSITION_ROLES } from '../data/roles';
 import { ROLE_DUTIES, clubTactic, makeTactic, tacticInstructions, tacticIntensity, tacticK, type Tactic } from '../sim/tactics';
@@ -3206,11 +3206,19 @@ describe('match engine versi 33: kebijakan keputusan hasil reinforcement learnin
   });
 
   it('peluang gol nyata (pGoal) dicatat per tim untuk hadiah pelatihan', () => {
-    const { r, m } = play('rl33c');
-    expect(m.pGoal[0]).toBeGreaterThan(0);
-    expect(m.pGoal[1]).toBeGreaterThan(0);
+    // (v36: dua laga, satu tim bisa saja tanpa tembakan yang lolos blok dalam satu laga)
+    const pg = [0, 0];
+    let shots = 0;
+    for (const seed of ['rl33c', 'rl33d']) {
+      const { r, m } = play(seed);
+      pg[0] += m.pGoal[0];
+      pg[1] += m.pGoal[1];
+      shots += r.shots[0] + r.shots[1];
+    }
+    expect(pg[0]).toBeGreaterThan(0);
+    expect(pg[1]).toBeGreaterThan(0);
     // peluang nyata per tembakan rata-rata di bawah 0,85 (batas atas satu tembakan)
-    expect(m.pGoal[0] + m.pGoal[1]).toBeLessThan((r.shots[0] + r.shots[1]) * 0.85);
+    expect(pg[0] + pg[1]).toBeLessThan(shots * 0.85);
   });
 });
 
@@ -3323,4 +3331,67 @@ describe('match engine versi 34: kebijakan RL bertahan & bola di rumput', () => 
     while (s[0] < 20) s = stepBall(s[0], s[1], s[2], s[3], s[4], s[5]);
     expect(Math.abs(s[3] - 10)).toBeLessThan(0.8);
   });
+});
+
+describe('match engine versi 36: RL per posisi & posisi menawarkan diri', () => {
+  it('bobot bertahan & lari berbeda per kelompok posisi, bobot dengan bola sama', () => {
+    expect(RL_POLICY.back.dHigh).not.toBe(RL_POLICY.mid.dHigh);
+    expect(RL_POLICY.mid.d2).not.toBe(RL_POLICY.back.d2);
+    for (const k of ['sh', 'pa', 'ca', 'th'] as const) {
+      expect(RL_POLICY.back[k]).toBe(RL_POLICY.mid[k]);
+      expect(RL_POLICY.front[k]).toBe(RL_POLICY.mid[k]);
+    }
+  });
+
+  it('pemain cerdas yang dilatih melebar menawarkan diri lebih jauh dari pembawa bola; pemain bodoh tidak terpengaruh', () => {
+    type B = { side: 0 | 1; on: boolean; x: number; y: number; p: { slot: string } };
+    type V = {
+      owner: B | null;
+      bodies: B[];
+      done: boolean;
+      t: number;
+      wonAt: number[];
+      pol: PolicySet[];
+      step(): void;
+      fx(side: 0 | 1, x: number): number;
+      fy(side: 0 | 1, y: number): number;
+      supportSpots(side: 0 | 1, team: B[], shape: null): Map<B, [number, number]> | null;
+    };
+    const h = () => side(eng[3].id, clubTactic(eng[3]));
+    const a = () => side(eng[9].id, clubTactic(eng[9]));
+    const z = zeroPolicy();
+    const wide = { ...z, sWide: 6, sFwd: 4, sBack: 4, sW: 6 };
+    // titik dukungan untuk keadaan laga yang sama: kebijakan melebar = titik lebih jauh dari pembawa bola
+    const m = new Match({ seed: 'sup36', home: h(), away: a() }) as unknown as V;
+    let gap0 = 0, gap1 = 0, n = 0;
+    while (!m.done && n < 30) {
+      m.step();
+      const o = m.owner;
+      if (!o || o.p.slot === 'GK' || m.t - m.wonAt[o.side] < 1) continue;
+      const team = m.bodies.filter((b) => b.side === o.side && b.on);
+      const dist = (pol: Policy) => {
+        m.pol[o.side] = policySet(pol);
+        const sp = m.supportSpots(o.side, team, null);
+        return sp ? [...sp.values()].reduce((s, [x, y]) => s + Math.hypot(m.fx(o.side, o.x) - x, m.fy(o.side, o.y) - y), 0) : 0;
+      };
+      const d1 = dist(wide);
+      const d0 = dist(z);
+      if (!d0) continue;
+      gap0 += d0;
+      gap1 += d1;
+      n++;
+    }
+    expect(n).toBe(30);
+    expect(gap1).toBeGreaterThan(gap0 * 1.1);
+    const run = (seed: string, pol: Policy) => {
+      const hh = h();
+      const aa = a();
+      for (const p of [...hh.xi, ...(hh.bench ?? []), ...aa.xi, ...(aa.bench ?? [])]) p.a = { ...p.a, otb: 1, dec: 1, tea: 1 };
+      const x = new Match({ seed, home: hh, away: aa });
+      x.pol = [policySet(pol), policySet(pol)];
+      x.run();
+      return [x.score.join('-'), x.events.length, x.bodies.map((b) => b.st.passes).join(',')];
+    };
+    expect(run('sup36b', wide)).toEqual(run('sup36b', z));
+  }, 60_000);
 });

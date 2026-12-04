@@ -102,7 +102,8 @@ describe('match engine', () => {
     let red = 0;
     let corners = 0;
     let cbShots = 0;
-    for (let i = 0; i < 24; i++) {
+    // (v36: ~3 pelanggaran per laga, jadi 48 laga supaya jumlah kartu kuning cukup untuk diuji)
+    for (let i = 0; i < 48; i++) {
       const home = { ...team(eng[i % 10].id), style: 'Wing Play' as const };
       const away = { ...team(eng[10 + (i % 10)].id), style: 'Defensive' as const };
       const m = new Match({ seed: `v4-${i}`, home, away });
@@ -121,10 +122,10 @@ describe('match engine', () => {
       }
       for (const b of m.bodies) if (b.p.slot.endsWith('CB')) cbShots += b.st.shots;
     }
-    // (v29: kuning ~0,073 per pelanggaran dan ~10 pelanggaran per laga, jadi < 1 kuning per laga)
+    // (v29: kuning ~0,073 per pelanggaran; v36: ~3 pelanggaran per laga, jadi ~0,2 kuning per laga)
     expect(yellow).toBeGreaterThan(4);
     expect(red).toBeLessThan(yellow);
-    expect(corners / 24).toBeGreaterThan(0.8);
+    expect(corners / 48).toBeGreaterThan(0.8);
     expect(cbShots).toBeGreaterThan(0); // bek tengah naik saat sepak pojok
     // gaya main dan lapangan netral mengubah jalannya laga, tetap deterministik
     const base: EngineInput = { seed: 'gaya', home: team(eng[2].id), away: team(eng[3].id) };
@@ -134,7 +135,7 @@ describe('match engine', () => {
     expect(styled.events).not.toEqual(a.events);
     expect(neutral.events).not.toEqual(a.events);
     expect(playEngine({ ...base, neutral: true })).toEqual(neutral);
-  }, 30_000);
+  }, 90_000);
 
   it('versi 5: acceleration unggul di awal lari, pace menyusul di lari panjang', () => {
     const race = (acc: number, pace: number) => {
