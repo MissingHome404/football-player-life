@@ -62,7 +62,8 @@ describe('cedera di dalam laga', () => {
     const coach = TUNE.coach;
     TUNE.coach = 0;
     withInjury(0.15, () => {
-      for (let i = 0; i < 6; i++) {
+      // (v34: pemain cerdas lebih sering menahan jarak daripada menjegal: benturan lebih jarang, jadi 8 laga)
+      for (let i = 0; i < 8; i++) {
         const m = new Match({ seed: `inj-${i}`, home: team(eng[i].id), away: team(eng[10 + i].id) });
         const r = m.run();
         for (const e of r.events.filter((x) => x.kind === 'injury')) {

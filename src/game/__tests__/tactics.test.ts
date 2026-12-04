@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { generateWorld } from '../gen/world';
 import { squadOf } from '../sim/season';
-import { Match, POLICY_GROUPS, POLICY_KEYS, POLICY_SCALE, RL_POLICY, TUNE, airDrag, duelP, engineAttrs, minutesPlayed, pickXI, policySet, stepBall, topSpeed, zeroPolicy, type ETeam, type Policy } from '../sim/engine';
-import { FORMATIONS, isCB, isCentralMid, isST, isWideMid, isWing } from '../sim/formation';
+import { Match, POLICY_GROUPS, POLICY_KEYS, POLICY_SCALE, RL_POLICY, TUNE, airDrag, duelP, engineAttrs, minutesPlayed, pickXI, policySet, rollV0, stepBall, topSpeed, zeroPolicy, type ETeam, type Policy } from '../sim/engine';
+import { FORMATIONS, isCB, isCentralMid, isDef, isST, isWideMid, isWing } from '../sim/formation';
 import { POSITION_ROLES } from '../data/roles';
 import { ROLE_DUTIES, clubTactic, makeTactic, tacticInstructions, tacticIntensity, tacticK, type Tactic } from '../sim/tactics';
 import { PLAY_TRAITS, playTraits } from '../sim/traits';
@@ -1214,7 +1214,8 @@ describe('match engine versi 22: gerak tenang, tendangan bebas, offside IFAB, dr
     let owned = 0;
     let ind = 0;
     let indShot = 0;
-    for (let i = 0; i < 3; i++) {
+    // (v34: pelanggaran lebih jarang, jadi 4 laga)
+    for (let i = 0; i < 4; i++) {
       const m = new Match({ seed: `fk22-${i}`, ...teams(i) });
       const v = m as unknown as R;
       while (!v.done) {
@@ -3210,5 +3211,116 @@ describe('match engine versi 33: kebijakan keputusan hasil reinforcement learnin
     expect(m.pGoal[1]).toBeGreaterThan(0);
     // peluang nyata per tembakan rata-rata di bawah 0,85 (batas atas satu tembakan)
     expect(m.pGoal[0] + m.pGoal[1]).toBeLessThan((r.shots[0] + r.shots[1]) * 0.85);
+  });
+});
+
+describe('match engine versi 34: tayangan sama di semua kecepatan', () => {
+  it('memainkan laga di 1x, 2x, 4x, 8x (langkah per layar berbeda) memberi cara main yang sama persis', () => {
+    const input = { seed: 'speed34', home: side(eng[4].id, clubTactic(eng[4])), away: side(eng[11].id, clubTactic(eng[11])) };
+    const watch = (speed: number) => {
+      const m = new Match(structuredClone(input));
+      let acc = 0;
+      while (!m.done) {
+        // satu layar = 1/60 detik nyata, seperti MatchViewer (BASE_RATE 1,5)
+        acc += (1 / 60) * speed * 1.5;
+        while (acc >= 0.1 && !m.done) {
+          m.step();
+          acc -= 0.1;
+        }
+      }
+      const passes = m.bodies.map((b) => `${b.st.passes}/${b.st.passesOk}`).join(',');
+      return { score: m.score.join('-'), events: m.events.length, passes, end: [m.ball.x, m.ball.y] };
+    };
+    const base = watch(1);
+    for (const s of [2, 4, 8]) expect(watch(s)).toEqual(base);
+    expect(new Match(structuredClone(input)).run().score.join('-')).toBe(base.score);
+  }, 60_000);
+});
+
+describe('match engine versi 34: tendangan bebas offside', () => {
+  it('diambil bek, tim lain naik di depan titik tendangan (kalau unggul: sejajar)', () => {
+    type V = {
+      done: boolean;
+      t: number;
+      restart: { kind: string; side: 0 | 1; x: number; offside?: boolean } | null;
+      lastTouch: { p: { slot: string } } | null;
+      score: [number, number];
+      bodies: { side: 0 | 1; on: boolean; x: number; p: { slot: string } }[];
+      fx(side: 0 | 1, x: number): number;
+      step(): void;
+    };
+    let n = 0, byDef = 0, ahead = 0, nAhead = 0, level = 0, nLevel = 0;
+    for (let i = 0; i < 6; i++) {
+      const v = new Match({ seed: `fk34-${i}`, home: side(eng[i].id, clubTactic(eng[i])), away: side(eng[i + 6].id, clubTactic(eng[i + 6])) }) as unknown as V;
+      while (!v.done) {
+        const r = v.restart;
+        v.step();
+        if (!r || !r.offside || v.restart) continue;
+        n++;
+        const taker = v.lastTouch;
+        if (taker && isDef(taker.p.slot as never)) byDef++;
+        const fk = v.fx(r.side, r.x);
+        const back = Math.min(...v.bodies.filter((b) => b.side === r.side && b.on && b.p.slot !== 'GK' && b !== (taker as unknown)).map((b) => v.fx(r.side, b.x)));
+        if (v.score[r.side] > v.score[1 - r.side]) {
+          level += back - fk;
+          nLevel++;
+        } else {
+          ahead += back - fk;
+          nAhead++;
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(5);
+    expect(byDef / n).toBeGreaterThan(0.9);
+    expect(ahead / nAhead).toBeGreaterThan(3);
+    if (nLevel) expect(level / nLevel).toBeLessThan(ahead / nAhead);
+  }, 60_000);
+});
+
+describe('match engine versi 34: kebijakan RL bertahan & bola di rumput', () => {
+  const run = (seed: string, pol: Policy, dumb = false) => {
+    const h = side(eng[5].id, clubTactic(eng[5]));
+    const a = side(eng[12].id, clubTactic(eng[12]));
+    if (dumb) for (const p of [...h.xi, ...(h.bench ?? []), ...a.xi, ...(a.bench ?? [])]) p.a = { ...p.a, ant: 1, pos: 1, dec: 1 };
+    const m = new Match({ seed, home: h, away: a });
+    m.pol = [policySet(pol), policySet(pol)];
+    m.run();
+    let tackles = 0;
+    for (const b of [...m.bodies, ...m.bench]) tackles += b.st.tackles;
+    return { tackles, score: m.score.join('-') };
+  };
+
+  it('pembela cerdas yang dilatih menahan jarak lebih jarang menjegal; pembela bodoh tidak terpengaruh', () => {
+    const z = zeroPolicy();
+    const jockey = { ...z, dTk: -8 };
+    let a = 0;
+    let b = 0;
+    for (const seed of ['def34', 'def34c']) {
+      a += run(seed, z).tackles;
+      b += run(seed, jockey).tackles;
+    }
+    expect(b).toBeLessThan(a * 0.7);
+    expect(run('def34b', jockey, true)).toEqual(run('def34b', z, true));
+  });
+
+  it('bola liar cepat berhenti lebih dekat, umpan tetap sampai dengan kecepatan yang direncanakan', () => {
+    const roll = (grass: number, v0: number) => {
+      const old = TUNE.grass;
+      TUNE.grass = grass;
+      try {
+        let s: number[] = [0, 0, 0, v0, 0, 0];
+        while (Math.hypot(s[3], s[4]) > 0.01) s = stepBall(s[0], s[1], s[2], s[3], s[4], s[5]);
+        return s[0];
+      } finally {
+        TUNE.grass = old;
+      }
+    };
+    expect(roll(0.2, 15)).toBeLessThan(roll(0, 15) * 0.7);
+    // bola pelan hampir sama (sentuhan pendek tidak berubah)
+    expect(roll(0.2, 3)).toBeGreaterThan(roll(0, 3) * 0.8);
+    // umpan 20 m dengan kecepatan akhir 10 m/s tetap sampai dengan kecepatan ~10 m/s
+    let s: number[] = [0, 0, 0, rollV0(10, 20), 0, 0];
+    while (s[0] < 20) s = stepBall(s[0], s[1], s[2], s[3], s[4], s[5]);
+    expect(Math.abs(s[3] - 10)).toBeLessThan(0.8);
   });
 });
