@@ -46,7 +46,7 @@ import { playTraits, traitK } from './traits';
 import { ROLE_DUTIES, aiFamiliarity, mentalityLabel, type Tactic, type TacticK } from './tactics';
 
 /** Naik setiap kali hasil mesin berubah untuk input yang sama (tayangan ulang lama tidak cocok lagi) */
-export const ENGINE_VERSION = 33;
+export const ENGINE_VERSION = 34;
 
 export const PITCH_W = 105;
 export const PITCH_H = 68;
@@ -62,6 +62,50 @@ const G = 9.8;
 const ROLL = 2.6; // perlambatan bola menggelinding di rumput (m/s²)
 /** v31b gesekan rumput lebih besar (bola tidak terlalu licin) */
 const rollDec = () => (TUNE.drag > 0 ? 3.2 : ROLL);
+/**
+ * v34 rumput menahan bola yang bergulir cepat lebih kuat (perlambatan = rollDec + grass x kecepatan): bola liar,
+ * pantulan, dan sentuhan yang terlalu jauh cepat mati, umpan tetap sampai di kaki penerima dengan kecepatan yang
+ * direncanakan (kecepatan awal dihitung dari rumus di bawah). grass 0 = perlambatan tetap (v32).
+ */
+const grassK = () => TUNE.grass;
+/** jarak tempuh bola menggelinding dari kecepatan v0 sampai v */
+const rollDist = (v0: number, v: number): number => {
+  const a = rollDec();
+  const c = grassK();
+  if (c <= 0) return (v0 * v0 - v * v) / (2 * a);
+  return (v0 - v) / c - (a / (c * c)) * Math.log((a + c * v0) / (a + c * v));
+};
+/** kecepatan awal supaya bola sampai sejauh len dengan kecepatan vEnd (maks 24 m/s) */
+export const rollV0 = (vEnd: number, len: number): number => {
+  const a = rollDec();
+  const c = grassK();
+  let v0 = Math.sqrt(vEnd * vEnd + 2 * a * len);
+  if (c > 0)
+    for (let i = 0; i < 4 && v0 < 40; i++) v0 = Math.max(vEnd, v0 - (rollDist(v0, vEnd) - len) / (v0 / (a + c * v0)));
+  return Math.min(24, v0);
+};
+/** waktu bola menggelinding dari v0 sampai kecepatannya tinggal v */
+const rollTimeTo = (v0: number, v: number): number => {
+  const a = rollDec();
+  const c = grassK();
+  if (c <= 0) return (v0 - v) / a;
+  return Math.log((v0 + a / c) / (Math.max(0, v) + a / c)) / c;
+};
+/** waktu bola menempuh jarak s dari kecepatan v0 (kalau tidak sampai: waktu sampai berhenti) */
+const rollTime = (v0: number, s: number): number => {
+  const a = rollDec();
+  const c = grassK();
+  if (c <= 0) return (v0 - Math.sqrt(Math.max(0, v0 * v0 - 2 * a * s))) / a;
+  if (s >= rollDist(v0, 0)) return rollTimeTo(v0, 0);
+  // kecepatan saat sudah menempuh s (cari dengan bagi dua), lalu waktunya
+  let lo = 0, hi = v0;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2;
+    if (rollDist(v0, mid) > s) lo = mid;
+    else hi = mid;
+  }
+  return rollTimeTo(v0, (lo + hi) / 2);
+};
 /** v31b hambatan udara bola di udara (per meter): umpan jauh melambat di udara, tidak melesat terus */
 const DRAG = 0.006;
 export const airDrag = () => DRAG * TUNE.drag;
@@ -99,6 +143,11 @@ const PC_R = 30;
 export const POLICY_KEYS = [
   'sh', 'shV', 'shFar', 'pa', 'paProg', 'paOpen', 'paRisk', 'paXg', 'paAir', 'paBack', 'paKeep', 'paRun', 'paFin',
   'cr', 'th', 'thRisk', 'ca', 'caSpace', 'caPress', 'caFin', 'to', 'cl', 'hold',
+  // v34 bertahan: berani menjegal (dasar, ada rekan yang menutup di belakang, dari belakang lawan), jarak penekan,
+  // tinggi mulai menekan, penekan kedua, jangkauan rekan yang membantu menekan
+  'dTk', 'dTkCov', 'dTkBeh', 'dGap', 'dHigh', 'd2', 'dHelp',
+  // v34 tanpa bola saat menyerang: seberapa sering lari ke belakang garis, seberapa sering striker turun menjemput bola
+  'oRun', 'oChk',
 ] as const;
 export type PolicyKey = (typeof POLICY_KEYS)[number];
 export type Policy = Record<PolicyKey, number>;
@@ -106,7 +155,8 @@ export type Policy = Record<PolicyKey, number>;
 export const POLICY_SCALE: Policy = {
   sh: 0.05, shV: 0.1, shFar: 0.05, pa: 0.05, paProg: 0.1, paOpen: 0.006, paRisk: 0.1, paXg: 0.1, paAir: 0.05, paBack: 0.05,
   paKeep: 0.05, paRun: 0.05, paFin: 0.05, cr: 0.05, th: 0.05, thRisk: 0.1, ca: 0.05, caSpace: 0.005, caPress: 0.05,
-  caFin: 0.05, to: 0.05, cl: 0.05, hold: 0.1,
+  caFin: 0.05, to: 0.05, cl: 0.05, hold: 0.1, dTk: 0.1, dTkCov: 0.1, dTkBeh: 0.1, dGap: 0.4, dHigh: 3, d2: 0.3, dHelp: 0.15,
+  oRun: 0.15, oChk: 0.2,
 };
 export const zeroPolicy = (): Policy => Object.fromEntries(POLICY_KEYS.map((k) => [k, 0])) as Policy;
 /** v34 kebijakan per kelompok posisi: belakang (kiper & bek), tengah, depan (winger & striker) */
@@ -126,8 +176,20 @@ export const RL_V33: Policy = {
   paXg: 0.06853, paAir: -0.17487, paBack: -0.01767, paKeep: 0.0441, paRun: -0.07288, paFin: -0.01204, cr: -0.00336,
   th: -0.00185, thRisk: -0.05944, ca: 0.13605, caSpace: 0.00301, caPress: 0.04135, caFin: 0.10747, to: 0.12126,
   cl: 0.01998, hold: -0.00437,
+  dTk: 0, dTkCov: 0, dTkBeh: 0, dGap: 0, dHigh: 0, d2: 0, dHelp: 0, oRun: 0, oChk: 0,
 };
-export const RL_POLICY: PolicySet = policySet(RL_V33);
+/**
+ * v34 latihan bersama serangan + pertahanan + gerak tanpa bola (32 bobot), aturan baru (rumput, tendangan bebas
+ * offside), dari RL_V33: 48 + 150 iterasi x 80 laga cermin dengan penalti gaya main (STYLE=2). Vs RL_V33: +0,12 gol/laga.
+ */
+export const RL_V34: Policy = {
+  sh: -0.18491, shV: -0.22589, shFar: -0.03358, pa: -0.19834, paProg: -0.8, paOpen: -0.00755, paRisk: 0.11062,
+  paXg: 0.195, paAir: -0.28877, paBack: 0.07602, paKeep: 0.21205, paRun: -0.22969, paFin: 0.08302, cr: -0.10111,
+  th: -0.03997, thRisk: -0.23351, ca: 0.1442, caSpace: -0.01157, caPress: -0.0121, caFin: 0.11747, to: 0.23738,
+  cl: -0.04656, hold: 0.09729, dTk: 0.04595, dTkCov: 0.26185, dTkBeh: -0.21074, dGap: 1.47923, dHigh: -0.20567,
+  d2: 0.25234, dHelp: 0.00153, oRun: -0.22158, oChk: -0.31284,
+};
+export const RL_POLICY: PolicySet = policySet(RL_V34);
 
 /** Angka penyetel hasil laga (dikalibrasi lewat scripts/engine.ts) */
 export const TUNE = {
@@ -304,6 +366,10 @@ export const TUNE = {
   progWS: 27,
   keepS: 0.2,
   carryS: 0.4,
+  /** v34 perlambatan tambahan bola menggelinding per m/s kecepatannya (rumput menahan bola cepat) (0 = mati) */
+  grass: 0.2,
+  /** v34 tendangan bebas offside diambil bek, tim naik sekian meter di depan titik tendangan (unggul: sejajar) (0 = mati) */
+  offFk: 10,
   /** v33 kekuatan kebijakan hasil reinforcement learning (RL_POLICY) (0 = mati, perilaku v32) */
   rl: 1,
   /** v26 AI: pemicu pressing (lawan membelakangi, kontrol buruk, terjepit di garis samping) & menggiring ke sayap (0 = mati) */
@@ -879,6 +945,8 @@ interface Restart {
   direct?: boolean;
   /** v22 tendangan bebas tidak langsung (offside, diving): tidak boleh langsung ditembak ke gawang */
   indirect?: boolean;
+  /** v34 tendangan bebas karena lawan offside: diambil bek, tim naik */
+  offside?: boolean;
   /** tendangan bebas dari sayap: diumpan ke kotak seperti sepak pojok */
   cross?: boolean;
   /** lama menunggu pemain menuju posisinya (detik permainan) */
@@ -944,6 +1012,8 @@ interface Dead {
   t: number;
   /** v22 tendangan bebas tidak langsung */
   indirect?: boolean;
+  /** v34 karena offside */
+  offside?: boolean;
 }
 
 export const minuteOf = (t: number) => Math.min(90, Math.floor((t / FULL) * 90) + (t >= FULL ? 0 : 1));
@@ -1069,6 +1139,8 @@ export class Match {
   shape: [string, string] = ['4-3-3', '4-3-3'];
   /** v19 jumlah xG peluang tiap tim (pelatih membaca jalannya laga) */
   xgFor: [number, number] = [0, 0];
+  /** v34 tendangan bebas offside: tim yang mengambilnya naik (pushRef) */
+  private fkPush: { side: 0 | 1; fx: number; until: number } | null = null;
   /** v33 jumlah peluang gol nyata (setelah blok, kiper, tekanan) tiap tim: hadiah pelatihan RL */
   pGoal: [number, number] = [0, 0];
   /** v33 kebijakan keputusan tiap tim (pelatih RL mengganti salah satunya) */
@@ -1736,7 +1808,7 @@ export class Match {
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len;
     const uy = dy / len;
-    const v0 = Math.min(24, Math.sqrt(vEnd * vEnd + 2 * rollDec() * len));
+    const v0 = rollV0(vEnd, len);
     const fly = flyTime(len, 0, flat);
     const tr = air && to ? Math.max(fly, this.arrive(to, tx, ty, 0)) : fly;
     let risk = 0;
@@ -1750,7 +1822,7 @@ export class Match {
         risk += 1;
         continue;
       }
-      const tb = air ? tr : (v0 - Math.sqrt(Math.max(0, v0 * v0 - 2 * rollDec() * s))) / rollDec();
+      const tb = air ? tr : rollTime(v0, s);
       const vmax = vmaxOf(o);
       const to2 = this.react(o, 0.25) + runTime(d, 0, vmax, accOf(o) * 0.7);
       risk += clamp(0.5 + (tb - to2) / TUNE.laneT, 0, 1);
@@ -1779,8 +1851,7 @@ export class Match {
         const y = this.wy(side, fy);
         const len = Math.hypot(x - c.x, y - c.y);
         if (len > 45) continue;
-        const v0 = Math.min(24, Math.sqrt(vEnd * vEnd + 2 * rollDec() * len));
-        const tb = (v0 - vEnd) / rollDec();
+        const tb = rollTimeTo(rollV0(vEnd, len), vEnd);
         const ta = this.arrive(m, x, y, 0);
         let td = Infinity;
         for (const o of opps) {
@@ -1886,11 +1957,32 @@ export class Match {
 
   // --- posisi target --------------------------------------------------------------
 
+  /**
+   * v34 tendangan bebas karena lawan offside: bek mengambilnya dan seluruh tim naik (garis pertahanan naik otomatis,
+   * sampai ~10 m di depan titik tendangan); kalau tim sedang unggul, garis hanya sejajar dengan titik tendangan.
+   * Berlaku selama persiapan dan 8 detik setelah bola ditendang. Mengembalikan posisi bola acuan (bingkai tim) atau -99.
+   */
+  private pushRef(side: 0 | 1): number {
+    const f = this.fkPush;
+    if (!f || f.side !== side || TUNE.offFk <= 0) return -99;
+    const r = this.restart;
+    if (!(r && r.offside && r.side === side)) {
+      if (f.until === Infinity) f.until = this.t + 8;
+      if (this.t > f.until) {
+        this.fkPush = null;
+        return -99;
+      }
+    }
+    const lead = this.score[side] > this.score[1 - side];
+    return Math.min(f.fx + TUNE.backLine - this.k[side].line * 0.5 + (lead ? 0 : TUNE.offFk), 80);
+  }
+
   /** Garis pertahanan tim (bingkai tim sendiri) */
   private defLine(side: 0 | 1, inPoss: boolean, raw = false): number {
-    const bfx = this.fx(side, this.refBall().x);
+    const push = this.pushRef(side);
+    const bfx = Math.max(this.fx(side, this.refBall().x), push);
     const k = this.k[side];
-    if (inPoss) return clamp(bfx - TUNE.backLine + k.line * 0.5, 14, 52 - k.line);
+    if (inPoss) return clamp(bfx - TUNE.backLine + k.line * 0.5, 14, push > -99 ? 60 : 52 - k.line);
     // v17: mundur menutup ruang di belakang garis dari penyerang yang lebih cepat
     let line = clamp(bfx - TUNE.lineGap - k.line, 7, 42 - k.line);
     // batas tertinggi lini belakang: blok rendah (garis mulai menekan rendah) tetap dalam, pressing tinggi boleh naik
@@ -2201,7 +2293,8 @@ export class Match {
     const ball = this.refBall();
     for (const side of [0, 1] as const) {
       const inPoss = this.poss === side;
-      const bfx = this.fx(side, ball.x);
+      // (v34 tendangan bebas offside: tim memosisikan diri seolah bola sudah lebih maju)
+      const bfx = Math.max(this.fx(side, ball.x), inPoss ? this.pushRef(side) : -99);
       const bfy = this.fy(side, ball.y);
       const team = this.mates(side);
       const opps = this.opponents(side);
@@ -2597,7 +2690,8 @@ export class Match {
     for (const b of team) {
       if (b.p.slot === 'GK' || b.leaving || b.entering || b.hurt >= 0 || this.pressers.includes(b)) continue;
       const d = Math.hypot(b.x - o.x, b.y - o.y);
-      if (d > 13 || (isCB(b.p.slot) && bfx > 28)) continue;
+      const [hp, hl] = this.dpol(b);
+      if (d > 13 * clamp(1 + hl * hp.dHelp, 0.5, 1.8) || (isCB(b.p.slot) && bfx > 28)) continue;
       let busy = false;
       if (man) {
         const mk = this.marks.get(b);
@@ -3087,10 +3181,12 @@ export class Match {
       const engage = tkd ? 72 + 12 * tkd.engage : 50 + 50 * k.press;
       // tiap pemain punya pemicu menekan sendiri: peran penekan, work rate, dan agresi membuatnya menekan lebih tinggi
       // (v30 striker = lini pertama pressing: striker pekerja keras menekan bek lawan lebih tinggi, yang malas menunggu)
+      // (v34 kebijakan RL: pemain cerdas menekan lebih tinggi / lebih rendah sesuai hasil latihan)
       const deepFor = (b: Body) =>
         !cpress &&
         this.fx(def, owner.x) >
-          engage + (b.rk.press - 1) * 14 + (b.p.a.wor - 10) * 0.9 + (b.p.a.agg - 10) * 0.3 + (isST(b.p.slot) ? TUNE.roles * (4 + (b.p.a.wor - 10) * 1.0) : 0);
+          engage + (b.rk.press - 1) * 14 + (b.p.a.wor - 10) * 0.9 + (b.p.a.agg - 10) * 0.3 + (isST(b.p.slot) ? TUNE.roles * (4 + (b.p.a.wor - 10) * 1.0) : 0) +
+            this.dpol(b)[1] * this.dpol(b)[0].dHigh;
       // v26 pemicu pressing: penekan yang membaca situasi menutup walaupun timnya bertahan dalam
       const deep = best ? deepFor(best) && this.aiTrigger(best, owner) < 0.5 : true;
       if (best) {
@@ -3099,7 +3195,8 @@ export class Match {
         // tekan dari sisi gawang sendiri, berhenti sedikit di depan pembawa bola
         // v27 diserang balik dengan jumlah pemain kalah: tahan (jockey) 3,5 m di depan, tunggu rekan kembali
         const hold = this.aiDelay(def, owner);
-        const gap = hold > 0 ? hold : deep ? 7 : 0.8;
+        const [bp, bl] = this.dpol(best);
+        const gap = hold > 0 ? hold : deep ? 7 : clamp(0.8 + bl * bp.dGap, 0.5, 4);
         best.tx = owner.x + owner.vx * 0.3 + ((gx - owner.x) / d) * gap;
         // (v26 dari sisi dalam: menggiring pembawa bola di sayap ke garis samping)
         best.ty = owner.y + owner.vy * 0.3 + ((34 - owner.y) / d) * gap + this.aiShowWide(best, owner);
@@ -3109,7 +3206,8 @@ export class Match {
       }
       // penekan kedua: pekerja keras, atau selalu kalau timnya gegenpress
       const keen = second ? cpress || k.press > 1.3 || second.rk.press > 1.3 || second.p.a.wor + second.p.a.tea > 22 / (k.press * second.rk.press) : false;
-      if (second && !deepFor(second) && keen && !isDef(second.p.slot)) {
+      const keen2 = second ? (keen ? 1 : 0) + this.dpol(second)[1] * this.dpol(second)[0].d2 > 0.5 : false;
+      if (second && !deepFor(second) && keen2 && !isDef(second.p.slot)) {
         const gx = this.wx(def, 0);
         second.tx = (owner.x * 2 + gx) / 3;
         second.ty = (owner.y * 2 + 34) / 3;
@@ -3765,7 +3863,7 @@ export class Match {
       // bola sampai di kaki penerima dengan kecepatan yang masih bisa dikontrol
       // umpan terobosan: bola melambat di ruang kosong supaya bisa dikejar pelari
       const vEnd = soft ? 4 + c.p.a.pas * 0.15 : 8 + c.p.a.pas * 0.2;
-      const v0 = Math.min(24, Math.sqrt(vEnd * vEnd + 2 * rollDec() * len));
+      const v0 = rollV0(vEnd, len);
       b.vx = dx * v0;
       b.vy = dy * v0;
       b.vz = 0;
@@ -3812,7 +3910,7 @@ export class Match {
     } else {
       const d = Math.hypot(m.x - c.x, m.y - c.y);
       // perkiraan waktu bola sampai, lalu umpan diarahkan ke depan larinya penerima
-      const T = air ? flyTime(d, lob, air && this.fx(side, m.x) > 84) : (2 * d) / (Math.min(24, Math.sqrt(vEnd * vEnd + 2 * rollDec() * d)) + vEnd);
+      const T = air ? flyTime(d, lob, air && this.fx(side, m.x) > 84) : TUNE.grass > 0 ? rollTimeTo(rollV0(vEnd, d), vEnd) : (2 * d) / (rollV0(vEnd, d) + vEnd);
       const lead = setPiece && air ? 0.2 : m.run > 0 ? 1.1 : 0.7;
       // jangan mengarahkan bola ke garis: umpan panjang jatuh agak ke dalam lapangan
       const margin = air ? (d > 25 ? 6 : 4) : 2.5;
@@ -3860,7 +3958,7 @@ export class Match {
       const tx = this.wx(side, PITCH_W + 2);
       const ty = this.wy(side, clamp(fy + out * this.rng.float(-3, 8), 1, 67));
       const d = Math.hypot(tx - c.x, ty - c.y) || 1;
-      const v = Math.sqrt(30 + 2 * rollDec() * d * 1.3);
+      const v = rollV0(Math.sqrt(30), d * 1.3);
       ball.vx = ((tx - c.x) / d) * v;
       ball.vy = ((ty - c.y) / d) * v;
     } else {
@@ -4470,6 +4568,7 @@ export class Match {
       this.log('offside', side, best.p.name);
       this.toDead('free', (1 - side) as 0 | 1, best.x, best.y, 0.9);
       this.dead!.indirect = true;
+      this.dead!.offside = TUNE.offFk > 0;
       return;
     }
 
@@ -4643,7 +4742,7 @@ export class Match {
     const twy = this.wy(side, ty);
     const d = Math.hypot(tx - ball.x, twy - ball.y) || 1;
     // cukup keras supaya bola masih bergulir saat melewati garis
-    const v = Math.max(this.rng.float(9, 14), Math.sqrt(40 + 2 * rollDec() * d * 1.3));
+    const v = Math.max(this.rng.float(9, 14), rollV0(Math.sqrt(40), d * 1.3));
     ball.vx = ((tx - ball.x) / d) * v;
     ball.vy = ((twy - ball.y) / d) * v;
     ball.z = high ? Math.max(ball.z, 1.5) : 0.1;
@@ -4826,7 +4925,9 @@ export class Match {
     this.poss = side;
     // kiper menaruh bola dan menunggu rekan menyebar sebelum tendangan gawang
     const wait = k === 'throw' ? 0.3 : k === 'penalty' ? 2 : k === 'goalkick' ? 1.5 : k === 'corner' || cross ? 1.2 : 0.8;
-    this.restart = { side, x, y, wait, kind: k, direct, cross, indirect: d.indirect };
+    this.restart = { side, x, y, wait, kind: k, direct, cross, indirect: d.indirect, offside: d.offside };
+    // v34 tendangan bebas offside: tim naik (lihat pushRef)
+    this.fkPush = d.offside && k === 'free' ? { side, fx: this.fx(side, x), until: Infinity } : null;
     this.offPos = null;
     if (k === 'corner') {
       this.corners[side]++;
@@ -4854,6 +4955,11 @@ export class Match {
     if (r.kind === 'penalty') return this.best(team, (a) => a.pen * 2 + a.cmp);
     if (restart?.direct) return this.best(team, (a) => a.fk * 2 + a.lon);
     if (restart?.cross) return crosser(team.filter((b) => !isCB(b.p.slot) && !isST(b.p.slot) && !isHold(b.p.slot)));
+    // v34 tendangan bebas offside: diambil bek terdekat (yang lain naik ke depan)
+    if (restart?.offside) {
+      const [d, dd] = this.nearest(team.filter((b) => isDef(b.p.slot)), r.x, r.y);
+      if (d && dd < 30) return d;
+    }
     return this.nearest(team.filter((b) => b.p.slot !== 'GK'), r.x, r.y)[0];
   }
 
@@ -5041,6 +5147,20 @@ export class Match {
       // sering pelanggaran; dari depan (melihat bola dan lawan) tekelnya lebih bersih
       const facing = TUNE.body > 0 ? Math.cos(angDiff(Math.atan2(d.y - c.y, d.x - c.x), c.face)) : 0;
       const fromBehind = facing < -0.35;
+      // v34 kebijakan RL: pemain cerdas memilih kapan menjegal dan kapan cukup menahan jarak (jockey), misalnya
+      // menunggu kalau tidak ada rekan yang menutup di belakangnya atau kalau datang dari belakang lawan
+      const [dp, dl] = this.dpol(d);
+      if (dl > 0) {
+        const gf = this.fx(d.side, c.x);
+        const cover = this.mates(d.side).some(
+          (t) => t !== d && t.p.slot !== 'GK' && t.on && this.fx(d.side, t.x) < gf && Math.hypot(t.x - c.x, t.y - c.y) < 12,
+        );
+        const q = 1 + dl * (dp.dTk + (cover ? dp.dTkCov : 0) + (fromBehind ? dp.dTkBeh : 0));
+        if (q < 1 && !this.rng.chance(clamp(q, 0.05, 1))) {
+          d.cool = 0.35;
+          continue;
+        }
+      }
       let p: number;
       if (TUNE.duel > 0) {
         // v26 duel: kemampuan merebut vs kemampuan menjaga bola (poin atribut); lelah menurunkan keduanya
@@ -6009,7 +6129,7 @@ export class Match {
       // v21 penyerang yang suka turun (Complete Forward, kebiasaan "Turun menjemput bola") sesekali turun ke kaki
       else if (
         TUNE.pin > 0 && b.rk.drop > 0 && b.rk.drop - b.tdrop < 5 && b.run <= 0 && isST(b.p.slot) && this.poss === b.side && this.owner && this.owner !== b && !this.restart &&
-        this.rng.chance(TUNE.checkRate * b.rk.drop * (0.5 + (b.p.a.otb + b.p.a.dec) / 40))
+        this.rng.chance(TUNE.checkRate * b.rk.drop * (0.5 + (b.p.a.otb + b.p.a.dec) / 40) * Math.max(0, 1 + this.opol(b)[1] * this.opol(b)[0].oChk))
       ) {
         const ofx = this.fx(b.side, this.owner.x);
         if (ofx > 15 && ofx < 72) b.check = 2 + this.rng.float(0, 1.2);
@@ -6022,7 +6142,9 @@ export class Match {
           b.p.a.otb * TUNE.runRate * b.rk.runs * (1 + 0.08 * (this.tk[b.side]?.mentality ?? 0)) * (this.counterPhase(b.side) ? 1.6 : 1) *
             (1 + (b.p.a.tea - 10) * TUNE.teamRun) *
             // v24 menghadapi blok yang sudah siap: menjaga struktur, lari ke belakang garis saat pembawa bola bisa mengumpan ke depan
-            (1 - TUNE.runHold * this.iq[b.side] * this.shapeW[b.side] * (this.canPlayForward(this.owner) ? 0.3 : 1)),
+            (1 - TUNE.runHold * this.iq[b.side] * this.shapeW[b.side] * (this.canPlayForward(this.owner) ? 0.3 : 1)) *
+            // v34 kebijakan RL: pemain yang pandai bergerak tanpa bola (Off the Ball, Decisions, Teamwork)
+            Math.max(0, 1 + this.opol(b)[1] * this.opol(b)[0].oRun),
         )
       ) {
         const mid = isCentralMid(b.p.slot) && !isHold(b.p.slot);
@@ -6406,6 +6528,18 @@ export class Match {
   }
 
   /** v26 seberapa jauh pemain membaca permainan (0..1): atribut berpikir (5 = 0, 15 = 1) + kecerdasan timnya */
+  /** v34 kebijakan RL gerak tanpa bola saat menyerang (Off the Ball, Decisions, Teamwork) */
+  private opol(b: Body): [Policy, number] {
+    const a = b.p.a;
+    return [this.pol[b.side][policyGroup(b.p.slot)], TUNE.rl > 0 ? this.smart(b, a.otb, a.dec, a.tea) * TUNE.rl : 0];
+  }
+
+  /** v34 kebijakan RL bertahan pemain ini, dan seberapa besar ia memakainya (Anticipation, Positioning, Decisions) */
+  private dpol(b: Body): [Policy, number] {
+    const a = b.p.a;
+    return [this.pol[b.side][policyGroup(b.p.slot)], TUNE.rl > 0 ? this.smart(b, a.ant, a.pos, a.dec) * TUNE.rl : 0];
+  }
+
   private smart(c: Body, a1: number, a2: number, a3 = a2): number {
     return clamp(((a1 + a2 + a3) / 3 - 5) / 10, 0, 1) * (0.4 + 0.6 * this.iq[c.side]);
   }
@@ -6611,7 +6745,7 @@ export function stepBall(x: number, y: number, z: number, vx: number, vy: number
   } else {
     const sp = Math.hypot(vx, vy);
     if (sp > 0) {
-      const ns = Math.max(0, sp - rollDec() * DT);
+      const ns = Math.max(0, sp - (rollDec() + grassK() * sp) * DT);
       vx *= ns / sp;
       vy *= ns / sp;
     }

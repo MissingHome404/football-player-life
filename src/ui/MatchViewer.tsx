@@ -158,6 +158,10 @@ function MatchViewer({ input }: { input: EngineInput }) {
   const [phase, setPhase] = useState<Phase>('lineup');
   const [round, setRound] = useState(0); // naik saat ditonton ulang
   const match = useMemo(() => new Match(input), [input, round]); // eslint-disable-line react-hooks/exhaustive-deps
+  // v34 laga disimulasikan penuh dulu sebelum kick-off; tayangan di kecepatan berapa pun (1x-8x) memainkan ulang
+  // langkah demi langkah yang sama persis (mesin memakai langkah tetap 0,1 detik, kecepatan hanya mengubah berapa
+  // langkah yang digambar per layar), jadi cara main dan hasilnya selalu sama dengan simulasi ini
+  const planned = useMemo(() => new Match(input).run(), [input]);
   const [result, setResult] = useState<EngineResult | null>(null);
   const names: [string, string] = [input.home.name, input.away.name];
   const kit = useMemo(() => kits(input), [input]);
@@ -215,7 +219,10 @@ function MatchViewer({ input }: { input: EngineInput }) {
             referee={kit.ref}
             mySide={mySide}
             onEnd={() => {
-              setResult(match.result());
+              const r = match.result();
+              if (r.score[0] !== planned.score[0] || r.score[1] !== planned.score[1] || r.events.length !== planned.events.length)
+                console.warn('tayangan laga berbeda dari simulasi awal', r.score, planned.score);
+              setResult(r);
               setPhase('end');
             }}
             onSkip={skip}
