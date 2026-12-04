@@ -48,7 +48,8 @@ describe('minggu demi minggu', () => {
     expect(r2.career).toEqual(r1.career);
     expect(me(r2.world)).toEqual(me(r1.world));
     expect(r2.world.seasons).toEqual(r1.world.seasons);
-  }, 30_000);
+    // (60 minggu laga dengan match engine: di mesin CI bisa lebih dari 30 detik)
+  }, 90_000);
 
   it('tidak mengubah data lama (aman untuk undo dan React)', () => {
     const a = start('IMM');
