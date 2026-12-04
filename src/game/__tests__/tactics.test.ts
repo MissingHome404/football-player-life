@@ -1214,8 +1214,8 @@ describe('match engine versi 22: gerak tenang, tendangan bebas, offside IFAB, dr
     let owned = 0;
     let ind = 0;
     let indShot = 0;
-    // (v34: pelanggaran lebih jarang, jadi 4 laga)
-    for (let i = 0; i < 4; i++) {
+    // (v34/v35: pelanggaran lebih jarang, jadi 6 laga)
+    for (let i = 0; i < 6; i++) {
       const m = new Match({ seed: `fk22-${i}`, ...teams(i) });
       const v = m as unknown as R;
       while (!v.done) {
@@ -3250,7 +3250,7 @@ describe('match engine versi 34: tendangan bebas offside', () => {
       step(): void;
     };
     let n = 0, byDef = 0, ahead = 0, nAhead = 0, level = 0, nLevel = 0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const v = new Match({ seed: `fk34-${i}`, home: side(eng[i].id, clubTactic(eng[i])), away: side(eng[i + 6].id, clubTactic(eng[i + 6])) }) as unknown as V;
       while (!v.done) {
         const r = v.restart;
@@ -3274,7 +3274,7 @@ describe('match engine versi 34: tendangan bebas offside', () => {
     expect(byDef / n).toBeGreaterThan(0.9);
     expect(ahead / nAhead).toBeGreaterThan(3);
     if (nLevel) expect(level / nLevel).toBeLessThan(ahead / nAhead);
-  }, 60_000);
+  }, 90_000);
 });
 
 describe('match engine versi 34: kebijakan RL bertahan & bola di rumput', () => {

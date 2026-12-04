@@ -90,8 +90,9 @@ describe('match engine', () => {
     expect(restarts.throw).toBeGreaterThan(0);
     expect(restarts.goalkick).toBeGreaterThan(0);
     // tembakan melenceng biasanya jadi tendangan gawang (sepak pojok hanya kalau terbelokkan bek; v17: bek yang
-    // menutup ruang di depan gawang lebih sering memblok, jadi sepak pojok sedikit lebih sering)
-    expect(afterMiss.goalkick ?? 0).toBeGreaterThan((afterMiss.corner ?? 0) * 2.5);
+    // menutup ruang di depan gawang lebih sering memblok, jadi sepak pojok sedikit lebih sering; v35: bek RL
+    // lebih sering menutup tembakan, rasio ~2.5 jadi batasnya 2)
+    expect(afterMiss.goalkick ?? 0).toBeGreaterThan((afterMiss.corner ?? 0) * 2);
     // tembakan melenceng = tendangan gawang / sudut, bukan bola kembali ke tengah
     expect((afterMiss.goalkick ?? 0) + (afterMiss.corner ?? 0)).toBeGreaterThanOrEqual(Object.values(afterMiss).reduce((a, b) => a + b, 0) - 1);
   }, 30_000);
@@ -318,12 +319,13 @@ describe('match engine versi 8', () => {
 
   it('tim yang lebih kuat menguasai bola lebih lama', () => {
     let poss = 0;
-    for (let i = 0; i < 16; i++) {
-      const r = playEngine({ seed: `poss-${i}`, home: fullTeam(eng[i].id, 3), away: fullTeam(eng[i].id), neutral: true });
+    // (v35: 24 laga, 16 terlalu sedikit untuk batas 54)
+    for (let i = 0; i < 24; i++) {
+      const r = playEngine({ seed: `poss-${i % 20}-${i}`, home: fullTeam(eng[i % 20].id, 3), away: fullTeam(eng[i % 20].id), neutral: true });
       poss += r.possession[0];
     }
-    expect(poss / 16).toBeGreaterThan(54);
-  }, 60_000);
+    expect(poss / 24).toBeGreaterThan(54);
+  }, 90_000);
 });
 
 describe('laga mingguan memakai match engine', () => {
