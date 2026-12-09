@@ -27,6 +27,7 @@ import { RELATION_EVENTS, RELATION_EVENT_BY_ID, emptyRelations, relationStress, 
 import { clubKey, intensityDrain, learnTactic, natKey, understandWeek } from './understanding';
 import { tacticalIQ } from './tactics';
 import { trophyBonus } from './bonus';
+import { newsWeek } from './news';
 import {
   markTrend,
   ratingMultiplier,
@@ -292,6 +293,7 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   w = ledgerWeek(w, week, career, player, weekEnd, played?.engine);
   w = tallyNational(w, intl.played, career, player, weekEnd);
   const games = [...(played ? [played] : []), ...cup.games, ...cont.games, ...intl.games];
+  const seasonsAfterGames = w.seasons;
   const watchable = games.filter((g) => g.sim).sort((a, b) => b.rec.date.localeCompare(a.rec.date))[0];
   const sim = watchable?.sim;
   if (watchable && sim) career.lastSim = { date: watchable.rec.date, input: sim, v: ENGINE_VERSION };
@@ -462,6 +464,20 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
     w = retire(w, career, player, forced, career.currentDate);
     notes.push(forced === 'cedera' ? 'Cedera ini mengakhiri kariermu.' : 'Kamu pensiun karena usia.');
   }
+
+  // Berita minggu ini + komentar netizen
+  newsWeek({
+    world: w,
+    prev,
+    career,
+    before: original,
+    player,
+    games: games.map((g) => g.rec),
+    seasons: seasonsAfterGames,
+    leaguesPlayed: week.leaguesPlayed.keys(),
+    rng: new Rng(`${career.characterSeed}:news:${career.week}`),
+    notes,
+  });
 
   // 8. Event inbox
   const ctx = makeCtx(w, career, player, rng);

@@ -479,6 +479,33 @@ export interface Career {
   trainingLog?: TrainingLogEntry[];
   /** perubahan atribut terakhir (naik/turun) untuk panah di latihan individu: atribut -> {d, date} */
   attrTrend?: Record<string, { d: number; date: string }>;
+  /** berita media tentangmu, klubmu, dan liga (terbaru di depan, lihat sim/news.ts) */
+  news?: NewsItem[];
+  /** tanggal berita terakhir yang sudah dibuka di halaman Berita */
+  newsSeen?: string;
+}
+
+export type NewsKind = 'match' | 'league' | 'transfer' | 'injury' | 'milestone' | 'gossip' | 'intl' | 'award' | 'world';
+/** Komentar netizen di bawah berita */
+export interface FanComment {
+  user: string;
+  text: string;
+  likes: number;
+  /** 1 positif, 0 netral, -1 negatif */
+  mood: 1 | 0 | -1;
+}
+export interface NewsItem {
+  id: string;
+  date: string;
+  kind: NewsKind;
+  /** nama media fiktif */
+  source: string;
+  title: string;
+  body: string;
+  /** berita tentang pemain kita */
+  me?: boolean;
+  tone?: 1 | 0 | -1;
+  fans?: FanComment[];
 }
 
 export interface TrainingLogEntry {

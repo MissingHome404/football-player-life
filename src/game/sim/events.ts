@@ -15,6 +15,7 @@ import { startSpell } from './transfer';
 import { setMate } from './relations';
 import { injuryPlanEvent } from './injury';
 import { controversyEvent, sponsorOfferEvent } from './social';
+import { STORY_EVENTS } from './stories';
 
 export interface EventCtx {
   world: World;
@@ -466,6 +467,8 @@ export const EVENTS: EventDef[] = [
   // media sosial (dibuat oleh social.ts)
   controversyEvent,
   sponsorOfferEvent,
+  // cerita di sekitar pemain: konferensi pers, fans, netizen, sahabat, amal (stories.ts)
+  ...STORY_EVENTS,
 ];
 
 export const EVENT_BY_ID: Record<string, EventDef> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
