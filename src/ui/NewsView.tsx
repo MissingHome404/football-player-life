@@ -54,7 +54,7 @@ export function NewsCard({ n, fresh, open = false }: { n: NewsItem; fresh?: bool
           {show && (
             <ul>
               {fans.map((f, i) => (
-                <li key={i} className={f.mood === 1 ? 'pos' : f.mood === -1 ? 'neg' : ''}>
+                <li key={i} className={f.mood === 1 ? 'fan-pos' : f.mood === -1 ? 'fan-neg' : ''}>
                   <span className="fan-user">{f.user}</span> {f.text}
                   <span className="muted small"> ❤ {likes(f.likes)}</span>
                 </li>
