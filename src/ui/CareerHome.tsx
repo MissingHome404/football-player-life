@@ -36,6 +36,7 @@ import { ENGINE_VERSION } from '../game/sim/engine';
 import { countryName, natRank } from '../game/sim/national';
 import { leagueLeaders } from '../game/sim/awards';
 import { fullName } from '../game/gen/names';
+import { NewsPreview } from './NewsView';
 
 const fmtDate = (d: string, long = false) =>
   new Date(d + 'T00:00:00Z').toLocaleDateString('id-ID', {
@@ -198,6 +199,7 @@ export function HomeView() {
             <MatchSummary />
           </section>
           <InboxPreview />
+          <NewsPreview />
           <ReportPanel />
         </div>
         <div className="dash-col">

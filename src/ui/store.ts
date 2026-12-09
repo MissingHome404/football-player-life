@@ -47,6 +47,7 @@ export type View =
   | { kind: 'player'; playerId: string }
   | { kind: 'me' }
   | { kind: 'inbox'; id?: string }
+  | { kind: 'news' }
   | { kind: 'plan' }
   | { kind: 'training' }
   | { kind: 'profile' }
@@ -112,6 +113,8 @@ interface State {
   importSave: (file: File) => Promise<void>;
   clearMessage: () => void;
   setPlan: (patch: Partial<WeekPlan>) => void;
+  /** tandai semua berita sudah dibaca */
+  markNewsSeen: () => void;
   nextWeek: (weeks?: number) => void;
   choose: (msgId: string, choice: number) => void;
   acceptOffer: (offerId: string) => void;
@@ -326,6 +329,12 @@ export const useGame = create<State>((set, get) => ({
     } finally {
       saving = false;
     }
+  },
+  markNewsSeen: () => {
+    const c = get().career;
+    const latest = c?.news?.[0]?.date;
+    if (!c || !latest || (c.newsSeen ?? '') >= latest) return;
+    set({ career: { ...c, newsSeen: latest } });
   },
   setPlan: (patch) => {
     const c = get().career;

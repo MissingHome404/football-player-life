@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { NewsView } from './NewsView';
+import { unreadNews } from '../game/sim/news';
 import { useGame, useToday, type LeagueTab, type View } from './store';
 import { Badge, Flag, Stars, AttrBlock, RolePanel, roleHighlight, caStars, money, num } from './components';
 import { ROLES } from '../game/data/roles';
@@ -69,6 +71,7 @@ export function WorldBrowser() {
       items: [
         { key: 'me', icon: '🏠', label: 'Beranda', to: { kind: 'me' }, on: k === 'me' },
         { key: 'inbox', icon: '✉️', label: 'Inbox', to: { kind: 'inbox' }, on: k === 'inbox', count: pending },
+        { key: 'news', icon: '📰', label: 'Berita', to: { kind: 'news' }, on: k === 'news', count: career ? unreadNews(career) : 0 },
         { key: 'plan', icon: '🏋️', label: 'Latihan & rencana', to: { kind: 'plan' }, on: k === 'plan', hide: retired },
         { key: 'training', icon: '🎯', label: 'Latihan individu', to: { kind: 'training' }, on: k === 'training', hide: retired },
         { key: 'profile', icon: '👤', label: 'Profil saya', to: { kind: 'profile' }, on: k === 'profile' || (k === 'player' && view.playerId === user?.id) },
@@ -116,8 +119,8 @@ export function WorldBrowser() {
   const bottom: NavItem[] = [
     groups[0].items[0],
     groups[0].items[1],
-    retired ? groups[0].items[3] : groups[0].items[2],
-    groups[0].items[4],
+    retired ? groups[0].items[2] : groups[0].items[3],
+    groups[0].items[5],
   ];
 
   return (
@@ -163,6 +166,7 @@ export function WorldBrowser() {
         <main className="main">
           {k === 'me' && career && <HomeView />}
           {k === 'inbox' && career && <InboxView key={view.id ?? 'inbox'} id={view.id} />}
+          {k === 'news' && career && <NewsView />}
           {k === 'plan' && career && <PlanView />}
           {k === 'training' && career && <TrainingView />}
           {k === 'profile' && career && <MyProfile />}
