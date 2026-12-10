@@ -387,6 +387,10 @@ export interface MatchRecord {
   injured?: boolean;
   /** intensitas taktik tim kita di laga ini (0..1) */
   intensity?: number;
+  /** v0.55 stadion, jumlah penonton, dan nama derby kalau laga rivalitas */
+  venue?: string;
+  crowd?: number;
+  derby?: string;
 }
 
 /** Statistik pemain kita per musim, tim, dan kompetisi */
@@ -483,6 +487,38 @@ export interface Career {
   news?: NewsItem[];
   /** tanggal berita terakhir yang sudah dibuka di halaman Berita */
   newsSeen?: string;
+  /** v0.55 laga besar terakhir yang sudah diberi preview (`tanggal:idLawan`) */
+  bigSeen?: string;
+  /** v0.55 sikap di konferensi pers pra-laga, ditagih setelah laganya */
+  promise?: { date: string; oppId: string; stance: 'tenang' | 'janji' | 'panas'; label: string };
+  /** v0.55 prediksi posisi akhir klubmu per `liga:musim` (dari berita awal musim) */
+  seasonPred?: Record<string, number>;
+  /** v0.56 target musim dari manajer (musim berjalan atau yang terakhir dinilai) */
+  targets?: SeasonTargets;
+  /** v0.56 hasil target musim sebelumnya (terbaru di depan) */
+  targetHistory?: { season: string; clubId: string; met: number; total: number; grade: string }[];
+}
+
+export type TargetKind = 'apps' | 'goals' | 'assists' | 'cs' | 'rating' | 'finish' | 'discipline';
+export interface SeasonTarget {
+  kind: TargetKind;
+  /** angka target (posisi akhir untuk 'finish', batas kartu merah untuk 'discipline') */
+  value: number;
+  label: string;
+}
+export interface SeasonTargets {
+  season: string;
+  leagueId: string;
+  clubId: string;
+  /** tanggal target diberikan */
+  set: string;
+  /** status skuad saat target diberikan */
+  role: SquadRole;
+  items: SeasonTarget[];
+  /** evaluasi paruh musim sudah diberikan */
+  mid?: boolean;
+  /** hasil penilaian akhir musim */
+  final?: { met: number; total: number; grade: string; finish: number };
 }
 
 export type NewsKind = 'match' | 'league' | 'transfer' | 'injury' | 'milestone' | 'gossip' | 'intl' | 'award' | 'world';

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NewsView } from './NewsView';
+import { rivalsOf, stadiumName } from '../game/sim/rivals';
 import { unreadNews } from '../game/sim/news';
 import { useGame, useToday, type LeagueTab, type View } from './store';
 import { Badge, Flag, Stars, AttrBlock, RolePanel, roleHighlight, caStars, money, num } from './components';
@@ -587,6 +588,7 @@ function ClubView({ clubId }: { clubId: string }) {
   const ledger = world.ledger?.[club.leagueId];
   const league = world.leagues.find((l) => l.id === club.leagueId)!;
   const manager = world.staff.find((s) => s.id === club.managerId)!;
+  const rivals = rivalsOf(world, club);
   const squad = (idx.squadByClub.get(clubId) ?? [])
     .filter((p) => (tab === 'youth' ? p.isYouth : !p.isYouth))
     .sort((a, b) => POS_ORDER[a.mainPosition] - POS_ORDER[b.mainPosition] || b.ca - a.ca);
@@ -649,7 +651,22 @@ function ClubView({ clubId }: { clubId: string }) {
             {devMode && ` · MM ${manager.manManagement} · Youth ${manager.workingWithYoungsters} · Tak ${manager.tacticalKnowledge}`}
           </div>
         </InfoCard>
-        <InfoCard label="Stadion">{num(club.stadiumCapacity)} kursi</InfoCard>
+        <InfoCard label="Stadion">
+          {stadiumName(world, club)}
+          <div className="muted small">{num(club.stadiumCapacity)} kursi</div>
+        </InfoCard>
+        {rivals.length > 0 && (
+          <InfoCard label="Rival">
+            {rivals.slice(0, 3).map((r) => (
+              <div key={r.club.id}>
+                <button className="link" onClick={() => go({ kind: 'club', clubId: r.club.id })}>
+                  {r.club.name}
+                </button>{' '}
+                <span className="muted small">{r.rivalry.name}</span>
+              </div>
+            ))}
+          </InfoCard>
+        )}
         <InfoCard label="Budget gaji">{money(club.finances.wageBudget)} / minggu</InfoCard>
         <InfoCard label="Fans">± {num(club.fanBase)}</InfoCard>
       </div>

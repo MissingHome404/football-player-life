@@ -836,3 +836,16 @@ input { font: inherit; }
 .news-fans li.fan-pos { border-left-color: var(--accent); }
 .news-fans li.fan-neg { border-left-color: #e05a4f; }
 .fan-user { font-weight: 600; color: var(--accent-2); margin-right: 4px; }
+
+/* Hari pertandingan (v0.55) */
+.derby-pill { background: #4a1f14; border-color: #e0703f; color: #ffb98f; }
+.derby-text { color: #ffb98f; }
+.lm-venue { margin: -2px 0 6px; }
+.mv-atmos { flex-basis: 100%; order: 3; margin-top: -4px; }
+
+/* Target musim (v0.56) */
+.targets { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.target-row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.target-bar { width: 100%; }
+.target-bar .stress-fill { background: var(--accent-2); }
+.target-bar .stress-fill.met { background: var(--accent); }

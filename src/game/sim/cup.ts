@@ -2,6 +2,7 @@
 // Laga tengah pekan (Rabu), final hari Minggu di tempat netral, adu penalti kalau imbang.
 // Undian tiap babak dilakukan setelah babak sebelumnya selesai.
 
+import { matchVenue } from './rivals';
 import { trophyBonus } from './bonus';
 import { clubFormation } from './formation';
 import type { Career, Competition, Cup, CupHonour, CupRound, CupTie, League, LeagueSeason, MatchRecord, MatchStatus, Player, World } from '../types';
@@ -278,6 +279,8 @@ export function playClubGame(o: {
     goals: 0,
     assists: 0,
     ...perf,
+    // suasana laga: stadion, penonton, derby
+    ...matchVenue(world, o.home ? club : opp, o.home ? opp : club, { date: o.date, comp: o.comp, stakes: o.stakes, neutral: o.neutral }),
   };
   return { rec, sim };
 }

@@ -37,6 +37,7 @@ import { countryName, natRank } from '../game/sim/national';
 import { leagueLeaders } from '../game/sim/awards';
 import { fullName } from '../game/gen/names';
 import { NewsPreview } from './NewsView';
+import { TargetsPanel } from './TargetsPanel';
 
 const fmtDate = (d: string, long = false) =>
   new Date(d + 'T00:00:00Z').toLocaleDateString('id-ID', {
@@ -198,6 +199,7 @@ export function HomeView() {
             <CardHead title="Pertandingan" to={{ kind: 'matches' }} label="Jadwal & statistik" />
             <MatchSummary />
           </section>
+          <TargetsPanel />
           <InboxPreview />
           <NewsPreview />
           <ReportPanel />
@@ -862,10 +864,17 @@ function LastMatch({ m }: { m: MatchRecord }) {
     <div className="last-match">
       <div className="lm-top">
         <span className="pill">{m.stage ?? m.comp}</span>
+        {m.derby && <span className="pill derby-pill">🔥 {m.derby}</span>}
         <span className="muted small">
           {shortDate(m.date)} · {m.home ? 'Kandang' : 'Tandang'}
         </span>
       </div>
+      {m.venue && (
+        <div className="muted small lm-venue">
+          🏟️ {m.venue}
+          {m.crowd ? ` · ${m.crowd.toLocaleString('id-ID')} penonton` : ''}
+        </div>
+      )}
       <div className="lm-score">
         <span className="lm-team">{m.team}</span>
         <span className={`res big ${res}`}>
