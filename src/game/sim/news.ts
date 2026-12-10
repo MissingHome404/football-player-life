@@ -81,6 +81,10 @@ const FAN_TEXT = {
   promiseKept: ['Omongannya dibuktikan! Respect {nick} 🙌', 'Itu baru pemain yang punya nyali', 'Bilang menang, menang. Mantap'],
   promiseBroken: ['Katanya mau menang? 🙄', 'Mulutnya lebih tajam dari kakinya', 'Jangan banyak janji lagi, {nick}', 'Lain kali main dulu baru ngomong'],
   call: ['Akhirnya! {nick} pantas di timnas', 'Bangga! Bawa nama klub kita ke timnas, {nick}', 'Ada yang lebih pantas sebenarnya, tapi oke'],
+  nemesis: ['{nick} vs {rival}, siapa lebih baik? Jelas {nick}!', '{rival} masih kalah kelas dari {nick}', 'Tunggu lima tahun lagi, kita lihat siapa yang lebih besar', 'Jujur, {rival} sedikit lebih konsisten 😬'],
+  nemesisWin: ['{nick} > {rival}. Debat selesai 😎', 'Rivalnya cuma bisa nonton {nick} menang', 'Duel bintang dimenangkan {nick}!'],
+  nemesisLoss: ['{rival} menang duel kali ini... {nick} harus balas', 'Sakit lihat {rival} senyum di akhir laga', 'Akui saja, malam ini milik {rival}'],
+  signing: ['Akhirnya ada pembelian! 🔥', 'Pemain bagus, tapi apa memang butuh di posisi itu?', 'Manajemen serius musim ini 💪', 'Mahal banget untuk pemain segitu 🤔'],
 };
 
 export function comments(
@@ -130,7 +134,10 @@ function paperFor(c: Ctx, club: Club | undefined, local = false): string {
 /** Tambah satu berita (juga dipakai event inbox, mis. jawaban konferensi pers jadi judul berita) */
 export function addNews(career: Career, item: Omit<NewsItem, 'id' | 'date'>) {
   const news = (career.news ??= []);
-  news.unshift({ id: `n${career.week}-${news.length}-${item.kind}`, date: career.currentDate, ...item });
+  // id unik per minggu (panjang daftar tidak bisa dipakai: tetap 80 setelah penuh)
+  const pre = `n${career.week}-`;
+  const seq = news.filter((n) => n.id.startsWith(pre)).length;
+  news.unshift({ id: `${pre}${seq}-${item.kind}`, date: career.currentDate, ...item });
   if (news.length > NEWS_LIMIT) news.length = NEWS_LIMIT;
 }
 const push = (c: Ctx, item: Omit<NewsItem, 'id' | 'date'>) => addNews(c.career, item);
@@ -424,7 +431,8 @@ function previewBigMatch(c: Ctx) {
   const k = c.career;
   const p = c.player;
   if (k.injury || !p.contract || p.isYouth) return;
-  const big = bigMatchAhead(c.world, p, k.currentDate);
+  const nem = k.nemesis && !k.nemesis.ended && k.nemesis.clubId && k.nemesis.clubId !== p.contract?.clubId ? k.nemesis : undefined;
+  const big = bigMatchAhead(c.world, p, k.currentDate, nem ? { clubId: nem.clubId!, label: `Duel dengan rivalmu ${nem.name}` } : undefined);
   if (!big || k.bigSeen === bigKey(big)) return;
   k.bigSeen = bigKey(big);
   const club = c.world.clubs.find((q) => q.id === p.contract!.clubId)!;

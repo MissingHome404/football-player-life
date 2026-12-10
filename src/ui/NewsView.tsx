@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useGame } from './store';
 import { PageTitle } from './CareerHome';
 import { NEWS_KIND_LABEL } from '../game/sim/news';
+import { MarketList } from './NemesisPanel';
 import type { NewsItem, NewsKind } from '../game/types';
 
 const KIND_ICON: Record<NewsKind, string> = {
@@ -70,14 +71,15 @@ export function NewsCard({ n, fresh, open = false }: { n: NewsItem; fresh?: bool
 export function NewsView() {
   const career = useGame((s) => s.career)!;
   const markNewsSeen = useGame((s) => s.markNewsSeen);
-  const [filter, setFilter] = useState<Filter>('semua');
+  const [filter, setFilter] = useState<Filter | 'bursa'>('semua');
+  const transfers = useGame((s) => s.world?.transfers?.length ?? 0);
   // tanggal "sudah dibaca" saat halaman dibuka, supaya label Baru tetap terlihat selama halaman terbuka
   const [seen] = useState(career.newsSeen ?? '');
   useEffect(() => {
     markNewsSeen();
   }, [markNewsSeen, career.currentDate]);
   const news = career.news ?? [];
-  const f = FILTERS.find((x) => x.id === filter)!;
+  const f = FILTERS.find((x) => x.id === filter) ?? FILTERS[0];
   const list = news.filter(f.test);
   const mine = news.filter((n) => n.me);
   const pos = mine.filter((n) => n.tone === 1).length;
@@ -101,11 +103,16 @@ export function NewsView() {
             {x.label} ({news.filter(x.test).length})
           </button>
         ))}
+        <button className={`chip${filter === 'bursa' ? ' sel' : ''}`} onClick={() => setFilter('bursa')}>
+          🔁 Bursa transfer dunia ({transfers})
+        </button>
       </div>
-      {list.length ? (
+      {filter === 'bursa' ? (
+        <MarketList />
+      ) : list.length ? (
         <div className="news-list">
           {list.map((n, i) => (
-            <NewsCard key={n.id} n={n} fresh={n.date > seen} open={i === 0 && !!n.me} />
+            <NewsCard key={`${n.id}:${i}`} n={n} fresh={n.date > seen} open={i === 0 && !!n.me} />
           ))}
         </div>
       ) : (
@@ -130,8 +137,8 @@ export function NewsPreview() {
         </button>
       </div>
       <ul className="ib-mini">
-        {news.map((n) => (
-          <li key={n.id}>
+        {news.map((n, i) => (
+          <li key={`${n.id}:${i}`}>
             <button className="ib-mini-row" onClick={() => go({ kind: 'news' })}>
               <span className="ib-mini-title">
                 {KIND_ICON[n.kind]} {n.title}

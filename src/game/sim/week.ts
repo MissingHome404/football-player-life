@@ -30,6 +30,8 @@ import { trophyBonus } from './bonus';
 import { newsWeek } from './news';
 import { targetsWeek } from './targets';
 import { dressingWeek } from './dressing';
+import { logMoves, marketNews } from './market';
+import { nemesisWeek } from './nemesis';
 import {
   markTrend,
   ratingMultiplier,
@@ -417,7 +419,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   if (week.finished.length) {
     const finished = w.seasons;
     const r = rolloverLeagues(w, week.finished, career.currentDate, new Rng(`${world.seed}:rollover:${career.currentDate}`));
-    w = r.world;
+    // bursa transfer dunia: catat pemain AI yang pindah klub
+    w = logMoves(w, r.world, career.currentDate);
     for (const h of r.honours) {
       const league = w.leagues.find((l) => l.id === h.leagueId)!;
       const leagueOf = (id: string) => w.clubs.find((c) => c.id === id)?.leagueId;
@@ -486,6 +489,9 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   w = withPlayer(w, player);
   // Ruang ganti: kapten & wakil kapten, janji manajer ditagih
   dressingWeek({ world: w, career, player, notes });
+  // Bursa transfer dunia & rival seumur hidup
+  marketNews({ world: w, career, player, notes });
+  nemesisWeek({ world: w, career, player, games: games.map((g) => g.rec), seasons: seasonsAfterGames, finished: week.finished, notes });
   w = withPlayer(w, player);
 
   // 8. Event inbox

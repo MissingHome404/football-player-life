@@ -868,3 +868,10 @@ input { font: inherit; }
 .dr-list li > .muted.small { text-align: right; white-space: nowrap; }
 .dr-name { padding: 0; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill.armband { background: #3d3414; border-color: #e0b03f; color: #f2d27a; font-weight: 700; }
+
+/* Rival seumur hidup & bursa transfer (v0.58) */
+.nem-tbl { margin: 6px 0 8px; }
+.nem-tbl th:first-child, .nem-tbl td:first-child { text-align: left; }
+.nem-tbl td { font-variant-numeric: tabular-nums; }
+.nem-pill { margin-left: 8px; background: #4a1f14; border-color: #e0703f; color: #ffb98f; }
+.tbl.market tr.mine td { background: rgba(63, 191, 127, .08); }
