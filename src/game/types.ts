@@ -170,6 +170,22 @@ export interface World {
   compNames?: Record<string, string>;
   /** nama bawaan game sebelum diganti lewat editor nama, per `<jenis>:<id>`, untuk dikembalikan */
   originalNames?: Record<string, string>;
+  /** v0.58 bursa transfer dunia: perpindahan pemain AI (terbaru di depan) */
+  transfers?: WorldTransfer[];
+}
+
+/** v0.58 satu perpindahan pemain AI antarklub */
+export interface WorldTransfer {
+  date: string;
+  playerId: string;
+  name: string;
+  age: number;
+  pos: Position;
+  fromId: string;
+  toId: string;
+  /** perkiraan biaya (EUR) */
+  fee: number;
+  ca: number;
 }
 
 /** [main, gol, assist, total rating, id klub, clean sheet] */
@@ -503,6 +519,37 @@ export interface Career {
   mgrPromise?: { kind: 'starts' | 'apps'; date: string; until: string; clubId: string; label: string };
   /** v0.57 obrolan terakhir dengan manajer (terbaru di depan) */
   talkLog?: { date: string; topic: string; text: string; tone: 1 | 0 | -1 }[];
+  /** v0.58 musim liga terakhir yang sudah diberi rumor transfer */
+  rumorSeason?: string;
+  /** v0.58 rival seumur hidup: pemain seangkatan yang terus dibandingkan denganmu */
+  nemesis?: Nemesis;
+}
+
+export interface Nemesis {
+  playerId: string;
+  name: string;
+  since: string;
+  /** klub si rival saat terakhir dicek */
+  clubId?: string;
+  /** duel antarklub: [menang, imbang, kalah] dari sisimu */
+  h2h: [number, number, number];
+  /** gol di duel: [kamu, dia] */
+  goals: [number, number];
+  /** musim yang dimenangkan di perbandingan akhir musim: [kamu, dia] */
+  seasons: [number, number];
+  /** musim terakhir yang sudah dibandingkan */
+  lastSeason?: string;
+  /** perbandingan musim terakhir */
+  last?: { season: string; me: NemesisLine; him: NemesisLine; winner: 0 | 1 };
+  /** si rival pensiun / hilang dari dunia */
+  ended?: string;
+}
+export interface NemesisLine {
+  apps: number;
+  goals: number;
+  assists: number;
+  rating: number;
+  team: string;
 }
 
 export type TargetKind = 'apps' | 'goals' | 'assists' | 'cs' | 'rating' | 'finish' | 'discipline';

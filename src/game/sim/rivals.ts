@@ -188,7 +188,7 @@ export interface BigMatch {
  * Laga besar klubmu dalam 7 hari ke depan (setelah `from`), kalau ada: derby, semifinal/final,
  * laga papan atas, perebutan gelar, atau laga hidup-mati di zona degradasi.
  */
-export function bigMatchAhead(world: World, p: Player, from: string): BigMatch | null {
+export function bigMatchAhead(world: World, p: Player, from: string, extra?: { clubId: string; label: string }): BigMatch | null {
   if (!p.contract || p.isYouth) return null;
   const club = world.clubs.find((c) => c.id === p.contract!.clubId);
   if (!club) return null;
@@ -216,7 +216,7 @@ export function bigMatchAhead(world: World, p: Player, from: string): BigMatch |
       const pts = (id: string) => table.find((x) => x.clubId === id)?.pts ?? 0;
       const late = r >= s.rounds.length * 0.75;
       const zone = table.length - league.relegated;
-      let label: string | null = rv ? rv.name : null;
+      let label: string | null = rv ? rv.name : extra?.clubId === oppId ? extra.label : null;
       if (!label && played >= 6) {
         const a = pos(club.id);
         const b = pos(oppId);
@@ -234,7 +234,9 @@ export function bigMatchAhead(world: World, p: Player, from: string): BigMatch |
     const o = opp(oppId);
     const rv = o ? rivalry(club, o) : null;
     const big = /semifinal|final/i.test(cup.round.name);
-    if (o && (big || rv)) found.push({ date: cup.round.date, oppId, home: cup.tie.home === club.id, comp: 'Piala', label: big ? `${cup.round.name} ${cup.cup.name}` : rv!.name, ...(rv ? { derby: rv.name } : {}) });
+    const duel = extra?.clubId === oppId ? extra.label : null;
+    if (o && (big || rv || duel))
+      found.push({ date: cup.round.date, oppId, home: cup.tie.home === club.id, comp: 'Piala', label: big ? `${cup.round.name} ${cup.cup.name}` : (rv?.name ?? duel!), ...(rv ? { derby: rv.name } : {}) });
   }
   // Kompetisi benua: fase gugur
   const cont = nextContGame(world, club.id);

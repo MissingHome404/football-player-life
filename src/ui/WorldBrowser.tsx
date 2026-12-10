@@ -10,6 +10,7 @@ import { HomeView, InboxView, MatchesView, PlanView } from './CareerHome';
 import { TransferPanel } from './TransferPanel';
 import { RelationsPanel } from './RelationsPanel';
 import { DressingRoomPanel, ManagerTalkPanel } from './DressingRoom';
+import { NemesisPanel } from './NemesisPanel';
 import { AwardsPanel } from './AwardsPanel';
 import { NationalView } from './NationalView';
 import { LeagueHistory, LeagueStats, StatsView } from './StatsView';
@@ -182,6 +183,7 @@ export function WorldBrowser() {
               </div>
               <div>
                 <ManagerTalkPanel />
+                <NemesisPanel />
               </div>
             </div>
           )}
@@ -819,6 +821,7 @@ function PlayerView({ playerId }: { playerId: string }) {
                   </button>
                 </>
               )}
+              {career?.nemesis?.playerId === p.id && <span className="pill nem-pill">⚔️ Rival seumur hidupmu</span>}
             </div>
           </div>
         </div>
