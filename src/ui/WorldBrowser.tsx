@@ -9,6 +9,7 @@ import { SaveControls } from './SavePanel';
 import { HomeView, InboxView, MatchesView, PlanView } from './CareerHome';
 import { TransferPanel } from './TransferPanel';
 import { RelationsPanel } from './RelationsPanel';
+import { DressingRoomPanel, ManagerTalkPanel } from './DressingRoom';
 import { AwardsPanel } from './AwardsPanel';
 import { NationalView } from './NationalView';
 import { LeagueHistory, LeagueStats, StatsView } from './StatsView';
@@ -173,7 +174,17 @@ export function WorldBrowser() {
           {k === 'profile' && career && <MyProfile />}
           {k === 'matches' && career && <MatchesView />}
           {k === 'transfer' && career && <TransferPanel />}
-          {k === 'relations' && career && <RelationsPanel />}
+          {k === 'relations' && career && (
+            <div className="rel-page">
+              <div>
+                <RelationsPanel />
+                <DressingRoomPanel />
+              </div>
+              <div>
+                <ManagerTalkPanel />
+              </div>
+            </div>
+          )}
           {k === 'awards' && career && <AwardsPanel />}
           {k === 'life' && career && <LifeView />}
           {k === 'national' && <NationalView key={view.countryId ?? 'mine'} countryId={view.countryId} />}

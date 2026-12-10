@@ -2,6 +2,7 @@
 
 import { useGame } from './store';
 import { targetFraction, targetMet, targetProgressText } from '../game/sim/targets';
+import { myArmband } from '../game/sim/dressing';
 
 export function TargetsPanel() {
   const career = useGame((s) => s.career)!;
@@ -11,12 +12,14 @@ export function TargetsPanel() {
   if (!t) return null;
   const club = idx.clubById.get(t.clubId);
   const done = !!t.final;
+  const arm = myArmband(career, idx.playerById.get(career.playerId)!);
   return (
     <section className="panel">
       <div className="card-head">
         <h2>🎯 Target musim {t.season}</h2>
         <span className="muted small">
           {club?.name} · status {t.role}
+          {arm === 'C' ? ' · ©️ kapten' : arm === 'VC' ? ' · wakil kapten' : ''}
         </span>
       </div>
       {done && (

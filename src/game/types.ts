@@ -497,6 +497,12 @@ export interface Career {
   targets?: SeasonTargets;
   /** v0.56 hasil target musim sebelumnya (terbaru di depan) */
   targetHistory?: { season: string; clubId: string; met: number; total: number; grade: string }[];
+  /** v0.57 kapten & wakil kapten klubmu (dipilih manajer tiap musim / saat manajer baru) */
+  captaincy?: { clubId: string; season: string; managerId: string; captainId: string; viceId?: string; since: string };
+  /** v0.57 janji manajer dari obrolan empat mata, ditagih pada `until` */
+  mgrPromise?: { kind: 'starts' | 'apps'; date: string; until: string; clubId: string; label: string };
+  /** v0.57 obrolan terakhir dengan manajer (terbaru di depan) */
+  talkLog?: { date: string; topic: string; text: string; tone: 1 | 0 | -1 }[];
 }
 
 export type TargetKind = 'apps' | 'goals' | 'assists' | 'cs' | 'rating' | 'finish' | 'discipline';

@@ -16,6 +16,7 @@ import { setMate } from './relations';
 import { injuryPlanEvent } from './injury';
 import { controversyEvent, sponsorOfferEvent } from './social';
 import { STORY_EVENTS } from './stories';
+import { DRESSING_EVENTS } from './dressing';
 
 export interface EventCtx {
   world: World;
@@ -469,6 +470,7 @@ export const EVENTS: EventDef[] = [
   sponsorOfferEvent,
   // cerita di sekitar pemain: konferensi pers, fans, netizen, sahabat, amal (stories.ts)
   ...STORY_EVENTS,
+  ...DRESSING_EVENTS,
 ];
 
 export const EVENT_BY_ID: Record<string, EventDef> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));

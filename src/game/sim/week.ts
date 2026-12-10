@@ -29,6 +29,7 @@ import { tacticalIQ } from './tactics';
 import { trophyBonus } from './bonus';
 import { newsWeek } from './news';
 import { targetsWeek } from './targets';
+import { dressingWeek } from './dressing';
 import {
   markTrend,
   ratingMultiplier,
@@ -482,6 +483,9 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   // Target musim dari manajer: dibuat, dievaluasi di paruh musim, dinilai di akhir musim
   targetsWeek({ world: w, career, player, seasons: seasonsAfterGames, leaguesPlayed: week.leaguesPlayed.keys(), notes });
   // berita, janji pers, dan target bisa mengubah reputasi & status skuad pemain kita
+  w = withPlayer(w, player);
+  // Ruang ganti: kapten & wakil kapten, janji manajer ditagih
+  dressingWeek({ world: w, career, player, notes });
   w = withPlayer(w, player);
 
   // 8. Event inbox

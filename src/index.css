@@ -849,3 +849,22 @@ input { font: inherit; }
 .target-bar { width: 100%; }
 .target-bar .stress-fill { background: var(--accent-2); }
 .target-bar .stress-fill.met { background: var(--accent); }
+
+/* Ruang ganti & bicara dengan manajer (v0.57) */
+.rel-page { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.talk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.talk-topic { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
+.talk-topic:hover:not(:disabled) { border-color: var(--accent-2); }
+.talk-topic:disabled { opacity: .55; cursor: default; }
+.talk-answer { margin: 0 0 12px; padding: 10px 12px; border-left: 4px solid var(--accent-2); background: var(--panel-2); border-radius: 6px; line-height: 1.45; }
+.talk-answer.gain { border-left-color: var(--accent); color: inherit; }
+.talk-answer.loss { border-left-color: var(--a-poor); color: inherit; }
+.talk-promise { margin: 0 0 10px; padding: 8px 10px; border: 1px dashed var(--accent-2); border-radius: 6px; }
+.talk-log { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.4; }
+.dr-cap { margin: 0 0 6px; }
+.dr-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.dr-list li { display: grid; grid-template-columns: 22px 22px minmax(0, auto) auto 1fr; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 6px; }
+.dr-list li.me { background: rgba(63, 191, 127, .12); }
+.dr-list li > .muted.small { text-align: right; white-space: nowrap; }
+.dr-name { padding: 0; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill.armband { background: #3d3414; border-color: #e0b03f; color: #f2d27a; font-weight: 700; }

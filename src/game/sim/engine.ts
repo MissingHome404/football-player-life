@@ -621,6 +621,8 @@ export interface ETeam {
   formation?: FormationId;
   /** instruksi taktik pelatih (kalau tidak ada: dari gaya main) */
   tactic?: TacticK;
+  /** v0.57 urutan ban kapten (kapten, wakil); kalau tidak ada: Leadership tertinggi di lapangan */
+  captain?: string[];
 }
 
 /** v20 adu penalti: urutan penendang, skor, dan tahap tendangan yang sedang berjalan */
@@ -1326,8 +1328,15 @@ export class Match {
     return playStyle(p.role, duty ?? (p.duty === 'Au' ? 'Su' : p.duty), traitK(p.traits), p.fam ?? 1, oop, !!p.oop && p.oop !== def);
   }
 
-  /** Kapten di lapangan: pemain dengan Leadership tertinggi */
+  /** Kapten di lapangan: pemegang ban kapten klub (atau wakilnya), kalau tidak: Leadership tertinggi */
   captain(side: 0 | 1): Body | undefined {
+    const order = (side === 0 ? this.input.home : this.input.away).captain;
+    if (order) {
+      for (const id of order) {
+        const b = this.onPitch[side].find((x) => x.p.id === id);
+        if (b) return b;
+      }
+    }
     let best: Body | undefined;
     for (const b of this.onPitch[side]) if (!best || b.p.a.lea > best.p.a.lea) best = b;
     return best;
