@@ -37,6 +37,7 @@ import { countryName, natRank } from '../game/sim/national';
 import { leagueLeaders } from '../game/sim/awards';
 import { fullName } from '../game/gen/names';
 import { NewsPreview } from './NewsView';
+import { TargetsPanel } from './TargetsPanel';
 
 const fmtDate = (d: string, long = false) =>
   new Date(d + 'T00:00:00Z').toLocaleDateString('id-ID', {
@@ -198,6 +199,7 @@ export function HomeView() {
             <CardHead title="Pertandingan" to={{ kind: 'matches' }} label="Jadwal & statistik" />
             <MatchSummary />
           </section>
+          <TargetsPanel />
           <InboxPreview />
           <NewsPreview />
           <ReportPanel />
