@@ -118,6 +118,9 @@ export function selection(rng: Rng, p: Player, teammates: Player[], career: Care
   mine += (career.rel.manager?.value ?? 0) / 15;
   const promised = career.cooldowns.promise_bonus;
   if (promised !== undefined && career.week - promised <= 8) mine += 6;
+  // kapten (dan sedikit untuk wakilnya) hampir selalu dimainkan
+  const cap = career.captaincy;
+  if (cap && cap.clubId === p.contract?.clubId) mine += cap.captainId === p.id ? 3 : cap.viceId === p.id ? 1 : 0;
   // pelatih menyusun XI sesuai formasinya: posisi yang cocok lebih penting daripada sekadar CA
   const mates = teammates.filter((q) => q.id !== p.id);
   const value = new Map<Player, number>(mates.map((q) => [q, q.ca + rng.normal(0, 5)]));
@@ -211,6 +214,9 @@ export function engineGame(o: {
     formation: o.ours.tactic?.formation ?? o.ours.formation,
     ...(o.ours.tactic ? { tactic: tacticK(o.ours.tactic) } : {}),
   };
+  // v0.57 ban kapten klub: kapten, lalu wakilnya
+  const cap = career.captaincy;
+  if (cap && cap.clubId === o.ours.id) ourTeam.captain = cap.viceId ? [cap.captainId, cap.viceId] : [cap.captainId];
   // risiko cedera pemain kita juga dipengaruhi gaya hidup (ahli gizi, fisio, dll.)
   if (user) user.a.inj = injuryRisk(p) * injuryFactor(career);
   if (status === 'Cadangan') {

@@ -20,6 +20,7 @@ import { advanceWeek, newCareer, pendingChoices, resolveChoice } from '../game/s
 import { acceptOffer, hireAgent, negotiate, rejectOffer, type Ask } from '../game/sim/transfer';
 import { applyWish, initRelations } from '../game/sim/relations';
 import { applyLife, type LifeOp } from '../game/sim/life';
+import { talkToManager, type TalkTopic } from '../game/sim/dressing';
 import { applyEditor, type EditorDraft } from '../game/sim/editor';
 import { ENGINE_VERSION } from '../game/sim/engine';
 import {
@@ -124,6 +125,8 @@ interface State {
   hireAgent: (tier: AgentTier) => void;
   fireAgent: () => void;
   setWish: (patch: Partial<Pick<Career, 'listed' | 'wantsLoan'>>) => void;
+  /** v0.57 bicara empat mata dengan manajer; hasilnya jawaban manajer */
+  talkManager: (topic: TalkTopic) => { text: string; tone: 1 | 0 | -1 } | null;
   /** Aksi halaman Kehidupan; hasilnya teks untuk ditampilkan */
   lifeOp: (op: LifeOp) => string;
   /** editor in-game: terapkan perubahan, hasilnya catatan */
@@ -435,6 +438,16 @@ export const useGame = create<State>((set, get) => ({
     if (!c || !idx) return;
     set({ career: applyWish(c, patch, idx.playerById.get(c.playerId)?.contract?.clubId) });
     void get().saveNow();
+  },
+  talkManager: (topic) => {
+    const { world, career } = get();
+    if (!world || !career) return null;
+    const r = talkToManager(world, career, topic);
+    if (r.career !== career) {
+      set({ world: r.world, career: r.career, ...(r.world !== world ? { idx: buildIndexes(r.world) } : {}) });
+      void get().saveNow();
+    }
+    return { text: r.text, tone: r.tone };
   },
   lifeOp: (op) => {
     const { world, career } = get();
