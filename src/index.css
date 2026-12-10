@@ -836,3 +836,9 @@ input { font: inherit; }
 .news-fans li.fan-pos { border-left-color: var(--accent); }
 .news-fans li.fan-neg { border-left-color: #e05a4f; }
 .fan-user { font-weight: 600; color: var(--accent-2); margin-right: 4px; }
+
+/* Hari pertandingan (v0.55) */
+.derby-pill { background: #4a1f14; border-color: #e0703f; color: #ffb98f; }
+.derby-text { color: #ffb98f; }
+.lm-venue { margin: -2px 0 6px; }
+.mv-atmos { flex-basis: 100%; order: 3; margin-top: -4px; }

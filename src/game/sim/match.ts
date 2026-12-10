@@ -14,6 +14,7 @@ import { assignXI, clubFormation, type FormationId } from './formation';
 import { clubTactic, tacticIntensity, tacticK, type Tactic } from './tactics';
 import { playTraits } from './traits';
 import { clubKey, tacticFam } from './understanding';
+import { matchVenue, rivalry } from './rivals';
 import { leagueStakes } from './stakes';
 
 type Group = 'GK' | 'DEF' | 'MID' | 'ATT';
@@ -400,7 +401,7 @@ export function userMatch(
       stakes: leagueStakes({
         round: fixture?.round ?? 0,
         rounds: fixture ? week.seasons[fixture.leagueId].rounds.length : 0,
-        derby: !!club.city && club.city === oppClub.city,
+        derby: !!rivalry(club, oppClub),
         youth: comp === 'U19',
       }),
     });
@@ -415,6 +416,16 @@ export function userMatch(
     perf = performance(rng, p, status, teamCA, score, career.fitness);
   }
   const rec: MatchRecord = { date, comp, season, team, opponent, opponentId, home, score, status, ...perf, ...extra };
+  // suasana laga: stadion, penonton, derby
+  const oppClub = opponentId ? world.clubs.find((c) => c.id === opponentId) : undefined;
+  if (club && oppClub) {
+    const h = home ? club : oppClub;
+    const a = home ? oppClub : club;
+    Object.assign(rec, matchVenue(world, h, a, { date, comp, stakes: comp === 'Liga' && fixture ? leagueStakes({ round: fixture.round, rounds: week.seasons[fixture.leagueId].rounds.length, derby: !!rivalry(club, oppClub) }) : undefined }));
+  } else if (comp === 'Amatir') {
+    rec.venue = `Lapangan ${home ? career.teamLabel.replace(/^(SSB|Tim kampung) /, '') : opponent.replace(/^(SSB|Tim kampung) /, '')}`;
+    rec.crowd = Math.round(40 + new Rng(`crowd:${date}:${career.characterSeed}`).float(0, 260));
+  }
   const row = addStats(career, rec, club?.id);
   afterGame(career, rec, rng, 'club', row, notes, p);
   return { rec, sim, engine };

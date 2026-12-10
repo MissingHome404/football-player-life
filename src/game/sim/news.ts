@@ -7,7 +7,9 @@ import type { Career, Club, FanComment, LeagueSeason, MatchRecord, NewsItem, New
 import { Rng, clamp } from '../rng';
 import { fullName } from '../gen/names';
 import { countryName } from './national';
-import { standings, lastPlayedRound } from './season';
+import { clubStrengths, standings, lastPlayedRound, roundDate } from './season';
+import { addDays } from '../date';
+import { bigKey, bigMatchAhead, PRESS_STANCE_LABEL } from './rivals';
 
 export const NEWS_LIMIT = 80;
 export const NEWS_KIND_LABEL: Record<NewsKind, string> = {
@@ -71,6 +73,13 @@ const FAN_TEXT = {
   farewell: ['Pengkhianat. Semoga gagal di sana', 'Terima kasih untuk semuanya, {nick}. Sukses di klub baru', 'Pergi demi uang ya {nick}? Oke'],
   gossip: ['Profesional dong {nick}, jangan pesta terus', 'Namanya juga anak muda, biarin', 'Pantas mainnya loyo 🙄', 'Hidupnya {nick}, urusannya dia'],
   milestone: ['Legenda in the making 🐐', 'Selamat {nick}! Masih banyak lagi', 'Dari awal aku sudah yakin sama {nick}'],
+  hype: ['Semua ke stadion!! Laga ini harga diri 🔥', 'Tidak ada yang lebih penting dari laga ini', '{nick}, kami butuh golmu minggu ini', 'Menang atau jangan pulang 😤', 'Sudah tidak bisa tidur menunggu laga ini'],
+  rivalHype: ['Minggu ini kalian pulang bawa malu 😂', '{nick} bakal dikantongi bek kami', 'Kota ini milik kami, jangan lupa', 'Siap-siap menangis lagi ya'],
+  derbyWin: ['KOTA INI MILIK KITA 🔥🔥', 'Menang derby = hidup tenang seminggu', '{nick} pahlawan derby!', 'Tidak ada rasa yang lebih manis dari ini'],
+  derbyLoss: ['Kalah derby itu dosa besar', 'Seminggu ini malu keluar rumah', 'Tidak ada alasan. Kalah derby tidak bisa dimaafkan', 'Besok kerja diledek satu kantor 😭'],
+  rivalGloat: ['Kota ini tetap milik kami 😂', 'Terima kasih {nick}, tidurku nyenyak malam ini', 'Seperti biasa, kalian cuma penggembira'],
+  promiseKept: ['Omongannya dibuktikan! Respect {nick} 🙌', 'Itu baru pemain yang punya nyali', 'Bilang menang, menang. Mantap'],
+  promiseBroken: ['Katanya mau menang? 🙄', 'Mulutnya lebih tajam dari kakinya', 'Jangan banyak janji lagi, {nick}', 'Lain kali main dulu baru ngomong'],
   call: ['Akhirnya! {nick} pantas di timnas', 'Bangga! Bawa nama klub kita ke timnas, {nick}', 'Ada yang lebih pantas sebenarnya, tapi oke'],
 };
 
@@ -201,7 +210,23 @@ function matchNews(c: Ctx, m: MatchRecord): number {
   if (fanRel >= 40) moods.push(['good', 1, myFans]);
   if (fanRel <= -30) moods.push(['bad', -1, myFans]);
 
+  // derby: judul diberi nama derby, fans kedua kubu lebih panas, hasilnya terasa di hubungan dengan fans
+  if (m.derby) {
+    title = `${m.derby}: ${title}`;
+    const [rm] = resultMood(m.score);
+    if (rm === 'win') moods.push(['derbyWin', 1, myFans], ['derbyWin', 1, myFans], ['rivalBad', -1, oppFans, true]);
+    if (rm === 'loss') moods.push(['derbyLoss', -1, myFans], ['derbyLoss', -1, myFans], ['rivalGloat', -1, oppFans, true]);
+    if (club && !nat && rm !== 'draw') {
+      const d = rm === 'win' ? (played ? 5 : 2) : played ? -4 : -1;
+      c.career.rel.fans[club.id] = clamp((c.career.rel.fans[club.id] ?? 0) + d, -100, 100);
+      if (played) {
+        c.notes.push(rm === 'win' ? `🔥 Menang ${m.derby}! Fans memujamu.` : `💔 Kalah di ${m.derby}. Fans sangat kecewa.`);
+        if (rm === 'loss' && (p.personality.Pressure ?? 10) < 12) c.career.stress = clamp(c.career.stress + 2, 0, 100);
+      }
+    }
+  }
   const stage = m.stage ? ` (${m.stage})` : m.comp !== 'Liga' ? ` (${m.comp})` : '';
+  const crowd = m.crowd && m.venue ? ` Laga disaksikan ${m.crowd.toLocaleString('id-ID')} penonton di ${m.venue}.` : '';
   const line = played
     ? `${nick} bermain ${m.minutes} menit dengan rating ${r.toFixed(1)}${m.goals ? `, mencetak ${m.goals} gol` : ''}${m.assists ? `, ${m.assists} assist` : ''}${m.motm ? ' dan terpilih pemain terbaik' : ''}.`
     : `${nick} hanya duduk di bangku cadangan sepanjang laga.`;
@@ -212,7 +237,7 @@ function matchNews(c: Ctx, m: MatchRecord): number {
     kind: 'match',
     source: paperFor(c, nat ? undefined : club, !nat && rng.chance(0.4)),
     title,
-    body: `${fixed} ${line}${scorers.length ? ` Gol ${m.team}: ${scorers.join(', ')}.` : ''}`,
+    body: `${fixed}${crowd} ${line}${scorers.length ? ` Gol ${m.team}: ${scorers.join(', ')}.` : ''}`,
     me: true,
     tone,
     fans,
@@ -284,6 +309,166 @@ const APP_MARKS = [1, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700];
 const GOAL_MARKS = [1, 10, 25, 50, 100, 150, 200, 250, 300, 400, 500];
 const crossed = (marks: number[], a: number, b: number) => marks.filter((x) => a < x && b >= x).pop();
 
+
+/** Tagih sikap di konferensi pers pra-laga setelah laganya selesai */
+function resolvePromise(c: Ctx) {
+  const k = c.career;
+  const pr = k.promise;
+  if (!pr) return;
+  const m = c.games.find((g) => g.opponentId === pr.oppId && g.date === pr.date);
+  if (!m) {
+    if (pr.date < c.career.currentDate) delete k.promise;
+    return;
+  }
+  delete k.promise;
+  if (pr.stance === 'tenang') return;
+  const p = c.player;
+  const nick = nickOf(p);
+  const club = p.contract ? c.world.clubs.find((q) => q.id === p.contract!.clubId) : undefined;
+  const opp = c.world.clubs.find((q) => q.id === pr.oppId);
+  const [rm] = resultMood(m.score);
+  const fan = (d: number) => club && (k.rel.fans[club.id] = clamp((k.rel.fans[club.id] ?? 0) + d, -100, 100));
+  const hype = hypeOf(k, p);
+  if (rm === 'win') {
+    fan(pr.stance === 'panas' ? 6 : 5);
+    if (c.rng.chance(0.5)) p.reputation.home = clamp(p.reputation.home + 1, 1, 100);
+    addNews(k, {
+      kind: 'match',
+      source: paper(c.rng),
+      title: pr.stance === 'panas' ? `${nick} bungkam fans ${opp?.name ?? 'lawan'}` : `Janji ditepati: ${nick} bawa ${m.team} menang`,
+      body: `Sebelum laga, ${nick} ${pr.stance === 'panas' ? 'memanas-manasi kubu lawan' : 'berjanji timnya akan menang'}. Hasilnya: ${m.team} menang ${m.score[0]}-${m.score[1]}.`,
+      me: true,
+      tone: 1,
+      fans: comments(c.rng, 3, [['promiseKept', 1, club], ['promiseKept', 1, club], ['rivalGood', -1, opp, true]], { nick }, hype),
+    });
+    c.notes.push('🎤 Omonganmu di konferensi pers terbukti. Fans makin cinta.');
+  } else if (rm === 'loss') {
+    fan(pr.stance === 'panas' ? -7 : -5);
+    k.stress = clamp(k.stress + (pr.stance === 'panas' ? 5 : 3), 0, 100);
+    if (pr.stance === 'panas') k.rel.media = clamp(k.rel.media - 4, -100, 100);
+    addNews(k, {
+      kind: 'match',
+      source: paper(c.rng),
+      title: pr.stance === 'panas' ? `Omong besar ${nick} jadi bumerang` : `Janji tinggal janji: ${m.team} kalah`,
+      body: `${nick} ${pr.stance === 'panas' ? 'sempat meremehkan lawan' : 'sempat menjanjikan kemenangan'} sebelum laga, tetapi ${m.team} kalah ${m.score[0]}-${m.score[1]}.`,
+      me: true,
+      tone: -1,
+      fans: comments(c.rng, 4, [['promiseBroken', -1, club], ['promiseBroken', -1, club], ['rivalGloat', -1, opp, true]], { nick }, hype),
+    });
+    c.notes.push('🎤 Omonganmu sebelum laga berbalik menyerangmu. Fans kecewa dan kamu makin tertekan.');
+  } else if (pr.stance === 'janji') {
+    fan(-1);
+  }
+}
+
+/** Prediksi awal musim (minggu sebelum pekan 1) & rapor akhir musim untuk ligamu */
+function seasonNews(c: Ctx, leagueId: string, playedNow: boolean) {
+  const league = c.world.leagues.find((l) => l.id === leagueId);
+  const p = c.player;
+  if (!league || !p.contract) return;
+  const myId = p.contract.clubId;
+  const name = (id: string) => c.world.clubs.find((k) => k.id === id)?.name ?? id;
+  const nick = nickOf(p);
+  const up = c.world.seasons[leagueId];
+  if (up && lastPlayedRound(up) === -1 && up.results[0].every((x) => !x)) {
+    const d0 = roundDate(up, 0);
+    const key = `${leagueId}:${up.label}`;
+    if (d0 > c.career.currentDate && d0 <= addDays(c.career.currentDate, 7) && c.career.seasonPred?.[key] === undefined) {
+      const str = clubStrengths(c.world);
+      const order = [...up.clubs].sort((a, b) => (str.get(b)?.senior ?? 0) - (str.get(a)?.senior ?? 0));
+      const pos = order.indexOf(myId) + 1;
+      if (!pos) return;
+      (c.career.seasonPred ??= {})[key] = pos;
+      const fav = order.slice(0, 3).map(name);
+      const expect =
+        pos === 1 ? 'diunggulkan juara' : pos <= 4 ? 'diprediksi bersaing di papan atas' : pos > up.clubs.length - league.relegated ? 'diprediksi berjuang menghindari degradasi' : `diprediksi finis sekitar posisi ${pos}`;
+      addNews(c.career, {
+        kind: 'league',
+        source: paper(c.rng),
+        title: `Prediksi ${league.name} ${up.label}: ${fav[0]} favorit juara`,
+        body: `Para pengamat menjagokan ${fav.join(', ')} sebagai calon juara musim ${up.label}. ${name(myId)} ${expect}. ${p.contract.role === 'Inti' ? `${nick} diharapkan jadi andalan.` : `${nick} harus berjuang merebut tempat utama.`}`,
+        me: true,
+      });
+    }
+  }
+  const s = c.seasons[leagueId];
+  if (!playedNow || !s) return;
+  const r = lastPlayedRound(s);
+  const key = `${leagueId}:${s.label}`;
+  if (r !== s.rounds.length - 1) return;
+  const table = standings(s);
+  const pos = table.findIndex((x) => x.clubId === myId) + 1;
+  if (!pos) return;
+  const pred = c.career.seasonPred?.[key];
+  const rows = c.career.stats.filter((x) => x.season === s.label && x.comp === 'Liga' && x.clubId === myId);
+  const apps = rows.reduce((a, x) => a + x.apps, 0);
+  const goals = rows.reduce((a, x) => a + x.goals, 0);
+  const assists = rows.reduce((a, x) => a + x.assists, 0);
+  const avg = apps ? rows.reduce((a, x) => a + x.ratingSum, 0) / apps : 0;
+  const grade = apps < 8 ? null : avg >= 7.3 ? 'A' : avg >= 7.0 ? 'B' : avg >= 6.75 ? 'C' : avg >= 6.5 ? 'D' : 'E';
+  const vsPred = pred ? (pos < pred ? ` melampaui prediksi awal musim (posisi ${pred})` : pos > pred ? ` di bawah prediksi awal musim (posisi ${pred})` : ' sesuai prediksi awal musim') : '';
+  addNews(c.career, {
+    kind: 'league',
+    source: paper(c.rng),
+    title: grade ? `Rapor musim ${s.label}: nilai ${grade} untuk ${nick}` : `Rapor musim ${s.label}: ${nick} jarang mendapat kesempatan`,
+    body: `${name(myId)} finis di posisi ${pos}${vsPred}. ${apps ? `${nick} tampil ${apps} kali di liga dengan ${goals} gol, ${assists} assist, dan rating rata-rata ${avg.toFixed(2)}.` : `${nick} belum sekali pun tampil di liga.`}`,
+    me: true,
+    tone: grade === 'A' || grade === 'B' ? 1 : grade === 'D' || grade === 'E' ? -1 : 0,
+  });
+}
+
+export const PREMATCH_EVENT = 'prematch_press';
+
+/** Preview laga besar minggu depan + undangan konferensi pers pra-laga */
+function previewBigMatch(c: Ctx) {
+  const k = c.career;
+  const p = c.player;
+  if (k.injury || !p.contract || p.isYouth) return;
+  const big = bigMatchAhead(c.world, p, k.currentDate);
+  if (!big || k.bigSeen === bigKey(big)) return;
+  k.bigSeen = bigKey(big);
+  const club = c.world.clubs.find((q) => q.id === p.contract!.clubId)!;
+  const opp = c.world.clubs.find((q) => q.id === big.oppId);
+  if (!opp) return;
+  const nick = nickOf(p);
+  const [h, a] = big.home ? [club, opp] : [opp, club];
+  const last = k.matches.find((m) => m.opponentId === opp.id && (m.comp === 'Liga' || m.comp === 'Piala' || m.comp === 'Kontinental'));
+  const s = c.world.seasons[club.leagueId];
+  let table = '';
+  if (big.comp === 'Liga' && s && opp.leagueId === club.leagueId && lastPlayedRound(s) >= 2) {
+    const t = standings(s);
+    const pos = (id: string) => t.findIndex((x) => x.clubId === id) + 1;
+    table = ` ${club.name} di posisi ${pos(club.id)}, ${opp.name} di posisi ${pos(opp.id)}.`;
+  }
+  const form = k.matches.filter((m) => m.minutes > 0).slice(0, 4);
+  const goals = form.reduce((x, m) => x + m.goals, 0);
+  const spot = goals >= 2 ? ` Sorotan tertuju pada ${nick} yang mencetak ${goals} gol dalam ${form.length} laga terakhirnya.` : '';
+  addNews(k, {
+    kind: 'match',
+    source: paper(c.rng),
+    title: `Preview ${big.label}: ${h.name} vs ${a.name}`,
+    body: `${big.label} digelar ${new Date(`${big.date}T12:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}.${table}${last ? ` Pertemuan terakhir: ${last.team} ${last.score[0]}-${last.score[1]} ${last.opponent}.` : ''}${spot}`,
+    me: true,
+    fans: comments(c.rng, 4, [['hype', 1, club], ['hype', 1, club], ['hype', 1, club], ['rivalHype', -1, opp, true]], { nick }, hypeOf(k, p)),
+  });
+  // konferensi pers hanya untuk pemain yang cukup dikenal (atau derby)
+  if (p.reputation.home < 15 && !big.derby) return;
+  k.inbox.unshift({
+    id: `press-${big.date}-${opp.id}`,
+    date: k.currentDate,
+    from: 'Konferensi pers',
+    title: `Konferensi pers jelang ${big.label}`,
+    body: `Wartawan memenuhi ruang konferensi pers ${club.name}. "Apa pesanmu untuk ${opp.name} dan para pendukungnya?" tanya seorang wartawan. Jawabanmu akan ditagih setelah laga.`,
+    eventId: PREMATCH_EVENT,
+    data: { oppId: opp.id, date: big.date, label: big.label },
+    choices: [
+      { label: PRESS_STANCE_LABEL.tenang, hint: 'Aman: stres turun, media senang' },
+      { label: PRESS_STANCE_LABEL.janji, hint: 'Fans bersemangat. Menang = dipuja, kalah = dihujat' },
+      { label: PRESS_STANCE_LABEL.panas, hint: 'Paling berisiko: hadiah & hukuman paling besar' },
+    ],
+  });
+}
+
 /**
  * Tulis berita minggu ini. Dipanggil di akhir advanceWeek, setelah kontrak & relasi diproses.
  * `seasons` = musim liga setelah laga minggu ini (sebelum pergantian musim).
@@ -312,11 +497,13 @@ export function newsWeek(o: {
   // 1. Laga-laga minggu ini
   let mood = 0;
   for (const m of [...o.games].sort((a, b) => a.date.localeCompare(b.date))) mood += matchNews(c, m);
+  resolvePromise(c);
 
   // 2. Liga
   const played = new Set(o.leaguesPlayed);
   const myLeague = club && !p.isYouth ? club.leagueId : undefined;
   if (myLeague && played.has(myLeague) && rng.chance(0.7)) leagueNews(c, myLeague, true);
+  if (myLeague) seasonNews(c, myLeague, played.has(myLeague));
   // sesekali kabar dari liga terbesar dunia game (dunia terasa hidup)
   const topLeague = [...world.leagues].filter((l) => l.division === 1 && played.has(l.id) && l.id !== myLeague).sort((a, b) => b.reputation - a.reputation)[0];
   if (topLeague && rng.chance(0.35)) leagueNews(c, topLeague.id, false);
@@ -444,7 +631,10 @@ export function newsWeek(o: {
     push(c, { kind: 'gossip', source: rng.pick(TABLOIDS), title: `${nick} resmi menikah dengan ${career.rel.partner.name}`, body: `Selamat! ${name} dan ${career.rel.partner.name} menggelar pernikahan dihadiri keluarga dan rekan setim.`, me: true, tone: 1 });
   }
 
-  // 10. Komentar netizen dibaca pemain: efek kecil ke stres
+  // 10. Laga besar minggu depan: preview + konferensi pers
+  previewBigMatch(c);
+
+  // 11. Komentar netizen dibaca pemain: efek kecil ke stres
   if (mood) {
     const thick = (p.mental.Composure ?? 10) / 2 + (p.personality.Pressure ?? 10) / 2; // 1..20
     const temper = p.personality.Temperament ?? 10;

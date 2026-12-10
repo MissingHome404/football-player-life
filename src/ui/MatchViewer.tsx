@@ -827,6 +827,7 @@ function Live({
           <span className="mv-clock num">{match.done ? 'Selesai' : hud.min}</span>
           <span className="muted small">{match.periodLabel()}</span>
         </Scoreboard>
+        <Atmosphere />
         <div className="mv-controls">
           <button className="chip" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
             {paused ? '▶ Lanjut' : '⏸ Jeda'}
@@ -1175,6 +1176,19 @@ function LiveStats({ match, names, colors, tick }: { match: Match; names: [strin
         );
       })}
     </section>
+  );
+}
+
+/** Stadion, jumlah penonton, dan nama derby laga yang sedang ditonton */
+function Atmosphere() {
+  const rec = useGame((s) => s.career?.matches.find((m) => m.date === s.career?.lastSim?.date && m.venue));
+  if (!rec?.venue) return null;
+  return (
+    <div className="mv-atmos small muted">
+      🏟️ {rec.venue}
+      {rec.crowd ? ` · 👥 ${rec.crowd.toLocaleString('id-ID')} penonton` : ''}
+      {rec.derby && <b className="derby-text"> · 🔥 {rec.derby}</b>}
+    </div>
   );
 }
 

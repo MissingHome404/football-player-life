@@ -241,4 +241,37 @@ const CHARITY: EventDef = {
   },
 };
 
-export const STORY_EVENTS: EventDef[] = [PRESS_RUMOUR, YOUNG_FAN, NETIZEN_STORM, MATE_TROUBLE, CHARITY];
+/** Konferensi pers jelang laga besar (pesan dibuat oleh news.ts, tidak muncul acak) */
+const PREMATCH_PRESS: EventDef = {
+  id: 'prematch_press', // = PREMATCH_EVENT di news.ts
+  cooldown: 0,
+  weight: () => 0,
+  create: () => ({ from: 'Konferensi pers', title: 'Konferensi pers', body: '' }),
+  resolve: (c, choice, msg) => {
+    const d = msg.data!;
+    const stance = (['tenang', 'janji', 'panas'] as const)[choice] ?? 'tenang';
+    c.career.promise = { date: String(d.date), oppId: String(d.oppId), stance, label: String(d.label) };
+    const nick = nickOf(c.player);
+    const opp = c.world.clubs.find((k) => k.id === d.oppId);
+    if (stance === 'tenang') {
+      addStress(c, -2);
+      addMedia(c.career, 2);
+      return `"${opp?.name ?? 'Lawan'} tim yang bagus, kami harus bermain sempurna." Wartawan mencatat sikapmu yang dewasa.`;
+    }
+    const pressure = c.player.personality.Pressure;
+    if (stance === 'janji') {
+      addFans(c.career, c.club?.id, 3);
+      addStress(c, pressure < 10 ? 4 : 2);
+      addNews(c.career, { kind: 'match', source: paper(c.rng), title: `${nick}: "Kami akan menang di ${String(d.label)}"`, body: `${nick} berjanji timnya akan mengalahkan ${opp?.name ?? 'lawan'}.`, me: true, fans: comments(c.rng, 3, [['hype', 1, c.club], ['rivalHype', -1, opp, true]], { nick }, hypeOf(c.career, c.player)) });
+      return '"Kami akan menang. Titik." Fans bersorak, tapi sekarang semua mata menagih janjimu.';
+    }
+    addFans(c.career, c.club?.id, 4);
+    addMedia(c.career, -3);
+    addStress(c, pressure < 10 ? 5 : 2);
+    if (c.rng.chance(0.3)) c.player.personality.Controversy = clamp(c.player.personality.Controversy + 1, 1, 20);
+    addNews(c.career, { kind: 'gossip', source: paper(c.rng), title: `${nick} panaskan suasana jelang ${String(d.label)}`, body: `"Mereka beruntung kalau cuma kalah dua gol," kata ${nick} tentang ${opp?.name ?? 'lawan'}. Kubu lawan langsung bereaksi.`, me: true, tone: -1, fans: comments(c.rng, 4, [['hype', 1, c.club], ['rivalHype', -1, opp, true], ['rivalHype', -1, opp, true]], { nick }, hypeOf(c.career, c.player)) });
+    return 'Kutipanmu jadi judul utama dan dipajang di ruang ganti lawan. Laga ini sekarang soal harga diri.';
+  },
+};
+
+export const STORY_EVENTS: EventDef[] = [PRESS_RUMOUR, YOUNG_FAN, NETIZEN_STORM, MATE_TROUBLE, CHARITY, PREMATCH_PRESS];
