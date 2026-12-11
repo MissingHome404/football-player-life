@@ -49,7 +49,7 @@ export function logMoves(before: World, after: World, date: string): World {
 }
 
 /** Liga papan atas dunia game (reputasi tertinggi) untuk berita transfer besar */
-function topLeagues(world: World, n: number): Set<string> {
+export function topLeagues(world: World, n: number): Set<string> {
   return new Set(
     world.leagues
       .filter((l) => l.division === 1)

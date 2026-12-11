@@ -6,6 +6,7 @@ import { useGame } from './store';
 import { PageTitle } from './CareerHome';
 import { NEWS_KIND_LABEL } from '../game/sim/news';
 import { MarketList } from './NemesisPanel';
+import { WorldHistory } from './WorldHistory';
 import type { NewsItem, NewsKind } from '../game/types';
 
 const KIND_ICON: Record<NewsKind, string> = {
@@ -71,7 +72,8 @@ export function NewsCard({ n, fresh, open = false }: { n: NewsItem; fresh?: bool
 export function NewsView() {
   const career = useGame((s) => s.career)!;
   const markNewsSeen = useGame((s) => s.markNewsSeen);
-  const [filter, setFilter] = useState<Filter | 'bursa'>('semua');
+  const [filter, setFilter] = useState<Filter | 'bursa' | 'dunia'>('semua');
+  const events = useGame((s) => s.world?.history?.length ?? 0);
   const transfers = useGame((s) => s.world?.transfers?.length ?? 0);
   // tanggal "sudah dibaca" saat halaman dibuka, supaya label Baru tetap terlihat selama halaman terbuka
   const [seen] = useState(career.newsSeen ?? '');
@@ -106,9 +108,14 @@ export function NewsView() {
         <button className={`chip${filter === 'bursa' ? ' sel' : ''}`} onClick={() => setFilter('bursa')}>
           🔁 Bursa transfer dunia ({transfers})
         </button>
+        <button className={`chip${filter === 'dunia' ? ' sel' : ''}`} onClick={() => setFilter('dunia')}>
+          🌍 Kabar dunia ({events})
+        </button>
       </div>
       {filter === 'bursa' ? (
         <MarketList />
+      ) : filter === 'dunia' ? (
+        <WorldHistory />
       ) : list.length ? (
         <div className="news-list">
           {list.map((n, i) => (
