@@ -14,6 +14,7 @@ const FILTERS = [
   ['klub', 'Klub'],
   ['prestasi', 'Trofi'],
   ['timnas', 'Timnas'],
+  ['keluarga', 'Keluarga'],
 ] as const;
 
 export function MomentsPanel() {

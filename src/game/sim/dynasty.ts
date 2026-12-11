@@ -10,24 +10,33 @@ import { rollCharacter, type CharacterRoll, type FamilyWealth } from '../gen/cha
 import { fullName } from '../gen/names';
 import { emptySocial } from './social';
 import { carryNames } from './rename';
+import { ageOn } from '../gen/player';
+import { netWorth } from './wealth';
 
 export type HeirKind = 'anak' | 'keponakan';
 
 /** Anak kalau kamu menikah saat pensiun, selain itu keponakan */
 export function heirKind(career: Career): HeirKind {
-  return career.rel?.partner?.stage === 'menikah' ? 'anak' : 'keponakan';
+  return career.rel?.partner?.stage === 'menikah' || !!heirChild(career) ? 'anak' : 'keponakan';
+}
+
+/** v0.68 anak laki-laki tertua yang akan meneruskan karier (kalau ada) */
+export function heirChild(career: Career) {
+  return (career.life?.children ?? []).find((k) => k.sex === 'L');
 }
 
 /** Berapa tahun dunia maju sampai sang pewaris mulai berkarier (sekitar umur 15) */
 export function heirGap(career: Career): number {
   const r = career.retired!;
-  const age = heirKind(career) === 'anak' ? Math.max(0, r.age - 29) : 9;
+  const son = heirChild(career);
+  // anak yang sudah lahir: umurnya saat kamu pensiun
+  const age = son ? ageOn(son.born, r.date) : heirKind(career) === 'anak' ? Math.max(0, r.age - 29) : 9;
   return Math.max(1, 15 - age);
 }
 
 /** Kekayaan keluarga dari uang dan tabungan saat pensiun */
 export function heirWealth(career: Career): FamilyWealth {
-  const total = career.money + (career.life?.savings ?? 0);
+  const total = career.life ? netWorth(career) : career.money;
   return total >= 1_000_000 ? 'kaya' : total >= 100_000 ? 'menengah' : 'miskin';
 }
 
@@ -39,6 +48,8 @@ export function inherit(roll: CharacterRoll, parent: Player, career: Career, kin
   const c = roll.player;
   const w = kind === 'anak' ? 1 : 0.6;
   c.lastName = parent.lastName;
+  const son = kind === 'anak' ? heirChild(career) : undefined;
+  if (son) c.firstName = son.name;
   c.nationalityId = parent.nationalityId;
   // bakat: sebagian dari puncak kemampuan pendahulu, tetap ada regresi ke rata-rata
   const peak = career.peakCA ?? parent.ca;

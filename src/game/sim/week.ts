@@ -42,6 +42,8 @@ import { shirtWeek } from './shirt';
 import { natCareerWeek } from './natcareer';
 import { preseasonWeek } from './preseason';
 import { legendWeek } from './legend';
+import { familyWeek } from './family';
+import { wealthWeek } from './wealth';
 import {
   markTrend,
   ratingMultiplier,
@@ -288,6 +290,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   }
   const abroad = !!club && club.countryId !== player.nationalityId;
   lifeWeek(career, abroad, (p) => rng.chance(p));
+  // v0.68 pasar saham & properti, dividen dan kejadian bisnis
+  wealthWeek(career, career.social?.followers ?? 0, notes);
 
   // 4b. Pertandingan minggu ini: semua liga, lalu pemain kita
   const weekEnd = addDays(career.currentDate, 7);
@@ -524,6 +528,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   natCareerWeek({ world: w, prev, career, player, notes });
   // Nomor punggung: pilih saat gabung klub, nomor ikonik saat kamu pantas
   shirtWeek({ world: w, career, player, notes });
+  // Keluarga kecil: kehamilan, kelahiran, anak jadi maskot
+  familyWeek({ world: w, career, player, notes });
   // Status di klub, legenda, laga testimonial
   legendWeek({ world: w, prev, career, player, notes });
   // Linimasa momen karier (dibandingkan dengan awal minggu, jadi dipanggil paling akhir)

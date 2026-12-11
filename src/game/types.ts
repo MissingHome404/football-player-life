@@ -788,6 +788,20 @@ export interface Life {
   savings: number;
   /** perubahan atribut dari barang yang sedang dipakai: id barang -> atribut -> selisih */
   mods?: Record<string, Record<string, number>>;
+  /** v0.68 rumah milik sendiri (bukan sewa); nilai = price x indeks properti / idx */
+  home?: { id: 'apartemen' | 'rumah' | 'mewah' | 'kos' | 'ortu'; price: number; bought: string; idx: number };
+  /** tanggal membelikan rumah untuk orang tua */
+  parentsHome?: string;
+  /** reksa dana saham: unit x indeks saham */
+  invest?: { units: number; cost: number };
+  /** bisnis sampingan */
+  biz?: { kind: string; name: string; invested: number; value: number; since: string; earned?: number; closed?: string };
+  /** indeks pasar (saham, properti) dan riwayat saham 52 minggu */
+  market?: { stock: number; prop: number; hist?: number[] };
+  /** anak-anak */
+  children?: { name: string; born: string; sex: 'L' | 'P' }[];
+  /** perkiraan tanggal lahir anak berikutnya */
+  expecting?: string;
 }
 
 /** Relasi bernilai -100 sampai 100 */
@@ -928,6 +942,7 @@ export type MomentKind =
   | 'season'
   | 'tour'
   | 'legend'
+  | 'family'
   | 'natCaptain'
   | 'intlRetire'
   | 'retire';

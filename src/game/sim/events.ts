@@ -24,6 +24,7 @@ import { SHIRT_EVENTS } from './shirt';
 import { NAT_EVENTS } from './natcareer';
 import { PRESEASON_EVENTS } from './preseason';
 import { LEGEND_EVENTS } from './legend';
+import { FAMILY_EVENTS } from './family';
 
 export interface EventCtx {
   world: World;
@@ -487,6 +488,7 @@ export const EVENTS: EventDef[] = [
   ...NAT_EVENTS,
   ...PRESEASON_EVENTS,
   ...LEGEND_EVENTS,
+  ...FAMILY_EVENTS,
 ];
 
 export const EVENT_BY_ID: Record<string, EventDef> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));

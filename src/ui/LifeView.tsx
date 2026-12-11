@@ -1,6 +1,7 @@
 // Halaman Kehidupan & belanja, plus kartu model 3D untuk beranda.
 
 import { lazy, Suspense, useState } from 'react';
+import { FamilyPanel, InvestPanel, NetWorth, PropertyPanel } from './WealthPanels';
 import { useGame } from './store';
 import { money } from './components';
 import { COACH_LEVELS, COACH_TIERS, econOf } from '../game/sim/economy';
@@ -149,6 +150,7 @@ export function LifeView() {
         <h1>Kehidupan & belanja</h1>
         <div className="small">
           Uang <b className={career.money < 0 ? 'loss' : ''}>{money(career.money)}</b> · Tabungan <b>{money(life.savings)}</b>
+          <NetWorth />
         </div>
       </header>
 
@@ -202,6 +204,14 @@ export function LifeView() {
       )}
 
       <SocialPanel />
+
+      <div className="rel-page">
+        <PropertyPanel act={act} />
+        <div>
+          <InvestPanel act={act} />
+          <FamilyPanel />
+        </div>
+      </div>
 
       <section className="panel">
         <h2>Tempat tinggal</h2>
