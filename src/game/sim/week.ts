@@ -33,6 +33,7 @@ import { dressingWeek } from './dressing';
 import { logMoves, marketNews } from './market';
 import { nemesisWeek } from './nemesis';
 import { mindWeek } from './mind';
+import { agentWeek } from './agent';
 import {
   markTrend,
   ratingMultiplier,
@@ -495,6 +496,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   nemesisWeek({ world: w, career, player, games: games.map((g) => g.rec), seasons: seasonsAfterGames, finished: week.finished, notes });
   // Kondisi mental: kepercayaan diri & cerita kepribadian
   mindWeek({ world: w, career, player, notes });
+  // Agent: desakan pindah, bocoran rumor, perlindungan media, agent lain menawarkan diri
+  agentWeek({ world: w, career, player, notes, ctx: makeCtx(w, career, player, new Rng(`${career.characterSeed}:agentctx:${career.week}`)) });
   w = withPlayer(w, player);
 
   // 8. Event inbox

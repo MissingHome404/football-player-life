@@ -3,7 +3,8 @@ import { generateWorld } from '../gen/world';
 import { rollCharacter } from '../gen/character';
 import { newCareer } from '../sim/week';
 import { replacePlayer } from '../sim/season';
-import { acceptOffer, contractWeek, negotiate, transferWindow } from '../sim/transfer';
+import { acceptOffer, contractWeek, transferWindow } from '../sim/transfer';
+import { MAX_ROUNDS, negotiate } from '../sim/nego';
 import { addDays } from '../date';
 import { Rng } from '../rng';
 import type { Career, Player, World } from '../types';
@@ -51,11 +52,22 @@ describe('transfer dan kontrak', () => {
     expect(o.type).toBe('transfer');
     expect(o.fee).toBeGreaterThan(0);
 
-    // negosiasi hanya sekali per tawaran
-    const n1 = negotiate(world, career, o.id, 'gaji');
-    const n2 = negotiate(world, n1.career, o.id, 'gaji');
-    expect(n1.result).not.toBe('');
-    expect(n2.career).toBe(n1.career);
+    // negosiasi paling banyak beberapa ronde per tawaran
+    let c = career;
+    let rounds = 0;
+    for (;;) {
+      const n = negotiate(world, c, o.id, { wage: 0.1 });
+      if (n.outcome === 'none') {
+        expect(n.career).toBe(c);
+        break;
+      }
+      expect(n.result).not.toBe('');
+      c = n.career;
+      rounds++;
+      if (n.outcome === 'walk') break;
+    }
+    expect(rounds).toBeGreaterThan(0);
+    expect(rounds).toBeLessThanOrEqual(MAX_ROUNDS);
 
     const r = acceptOffer(world, career, o.id);
     const me = r.world.players.find((x) => x.id === p.id)!;

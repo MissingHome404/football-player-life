@@ -391,6 +391,24 @@ input { font: inherit; }
 .tr-tier > button { grid-column: 2; grid-row: 1 / span 3; }
 .tr-tier.locked > b { color: var(--muted); }
 .tr-tier .warn { margin: 0; }
+/* v0.60 agent & negosiasi */
+.agent-now { flex: 1; min-width: 0; max-width: 560px; }
+.agent-now .pill, .agent-card .pill { margin-left: 2px; }
+.tr-tier > .agent-cands { grid-column: 1 / -1; grid-row: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+.agent-cands > p { grid-column: 1 / -1; margin: 0; }
+.agent-card { display: grid; gap: 4px; align-content: start; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.agent-card .chip { justify-self: start; margin-top: 4px; }
+.agent-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.agent-trust { margin: 6px 0 0; }
+.nego { border-top: 1px dashed var(--line); margin: 8px 0; padding-top: 10px; }
+.nego-log { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.nego-log li { padding: 4px 8px; border-radius: 6px; background: var(--panel-2); border-left: 3px solid var(--line); }
+.nego-log .by-kamu { border-left-color: var(--accent); }
+.nego-log .by-klub { border-left-color: #e0b03f; }
+.nego-log .by-agent { border-left-color: var(--accent-2); font-style: italic; }
+.nego-hint { margin: 8px 0; }
+.nego-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.nego-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 6px; }
 .tr-wish .chips { margin-bottom: 6px; }
 .tr-wish p { margin: 0; }
 .tr-note { background: rgba(63, 191, 127, .12); border: 1px solid var(--accent-2); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }

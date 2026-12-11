@@ -84,6 +84,8 @@ const FAN_TEXT = {
   nemesis: ['{nick} vs {rival}, siapa lebih baik? Jelas {nick}!', '{rival} masih kalah kelas dari {nick}', 'Tunggu lima tahun lagi, kita lihat siapa yang lebih besar', 'Jujur, {rival} sedikit lebih konsisten 😬'],
   nemesisWin: ['{nick} > {rival}. Debat selesai 😎', 'Rivalnya cuma bisa nonton {nick} menang', 'Duel bintang dimenangkan {nick}!'],
   nemesisLoss: ['{rival} menang duel kali ini... {nick} harus balas', 'Sakit lihat {rival} senyum di akhir laga', 'Akui saja, malam ini milik {rival}'],
+  leak: ['Kalau mau pergi, pergi saja. Jangan lewat agen 🙄', 'Agennya cuma cari komisi', 'Setia itu mahal ya {nick}', 'Kalau {nick} pergi, siapa gantinya?? 😭', 'Klub harus pasang harga tinggi!'],
+  refused: ['Bagus! {nick} jangan dijual 💙', 'Kasihan {nick}, padahal itu kesempatan besar', 'Manajemen tegas, mantap', 'Semoga {nick} tetap fokus di sini'],
   signing: ['Akhirnya ada pembelian! 🔥', 'Pemain bagus, tapi apa memang butuh di posisi itu?', 'Manajemen serius musim ini 💪', 'Mahal banget untuk pemain segitu 🤔'],
 };
 
