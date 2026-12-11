@@ -218,6 +218,12 @@ export function engineGame(o: {
         .sort((a, b) => b.value - a.value)[0]
     : undefined;
   const friendEP = friend ? xiOurs.xi.find((e) => e.id === friend.playerId) : undefined;
+  // v0.72 lagu dari tribun di laga kandang: lebih tenang dan mau berlari lebih
+  const chant = career.fanbase?.chants[o.ours.id];
+  if (user && home && !o.neutral && chant && !chant.sour) {
+    user.a.cmp = clamp(user.a.cmp + 1, 1, 20);
+    user.a.wor = clamp(user.a.wor + 0.5, 1, 20);
+  }
   if (user && friend && friendEP) {
     const b = friend.value >= 70 ? 1.5 : 1;
     user.a.tea = clamp(user.a.tea + b, 1, 20);

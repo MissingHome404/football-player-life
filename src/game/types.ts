@@ -503,6 +503,8 @@ export interface Career {
   deadline?: { until: string; offers: number; moved: boolean };
   /** v0.71 mencium logo klub saat presentasi */
   badgeKiss?: { clubId: string; date: string };
+  /** v0.72 fans & suporter: lagu dari tribun, spanduk, klub penggemar, penjualan jersey */
+  fanbase?: FanBase;
   /** v0.70 duet dengan sahabat dan kejadian persahabatan yang sudah terjadi */
   friends?: { duos: Record<string, { name: string; apps: number; links: number }>; seen: string[] };
   /** sisa laga skorsing: klub (liga/U19/amatir) dan timnas */
@@ -956,6 +958,7 @@ export type MomentKind =
   | 'legend'
   | 'family'
   | 'friend'
+  | 'fans'
   | 'natCaptain'
   | 'intlRetire'
   | 'retire';
@@ -970,6 +973,22 @@ export interface Moment {
   team?: string;
   /** angka pendukung (mis. rating untuk "malam terbaik") */
   val?: number;
+}
+
+/** v0.72 basis fans pemain kita */
+export interface FanBase {
+  /** lagu dari tribun per klub (sour = liriknya diganti jadi ejekan setelah kamu pergi) */
+  chants: Record<string, { text: string; since: string; sour?: boolean }>;
+  /** klub penggemar resmi */
+  club?: { name: string; founded: string; members: number; chapters: string[] };
+  /** penjualan jersey musim ini di klub sekarang */
+  shirts?: { season: string; clubId: string; sold: number; rank: number; of: number; league: number; leagueOf: number; top: [string, number][] };
+  /** spanduk di tribun (terbaru di depan, maks 12) */
+  banners: { date: string; text: string; mood: 1 | -1; clubId: string }[];
+  /** minggu spanduk / protes terakhir */
+  lastBanner?: number;
+  lastProtest?: number;
+  seen: string[];
 }
 
 export interface ClubSpell {
