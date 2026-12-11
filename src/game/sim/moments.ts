@@ -31,13 +31,14 @@ export const MOMENT_ICON: Record<MomentKind, string> = {
   season: '📅',
   tour: '✈️',
   legend: '🏛️',
+  family: '🏠',
   natCaptain: '©️',
   intlRetire: '🎖️',
   retire: '👋',
 };
 
 /** Kelompok untuk filter di linimasa */
-export const MOMENT_GROUP: Record<MomentKind, 'laga' | 'klub' | 'prestasi' | 'timnas'> = {
+export const MOMENT_GROUP: Record<MomentKind, 'laga' | 'klub' | 'prestasi' | 'timnas' | 'keluarga'> = {
   start: 'klub',
   academy: 'klub',
   club: 'klub',
@@ -61,6 +62,7 @@ export const MOMENT_GROUP: Record<MomentKind, 'laga' | 'klub' | 'prestasi' | 'ti
   season: 'klub',
   tour: 'klub',
   legend: 'klub',
+  family: 'keluarga',
   natCaptain: 'timnas',
   intlRetire: 'timnas',
   retire: 'klub',

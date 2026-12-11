@@ -951,3 +951,9 @@ input { font: inherit; }
 .st-level.lv4 { color: #e7b94b; }
 .st-bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 6px 0 4px; }
 .st-bar > span { display: block; height: 100%; background: var(--accent); }
+
+/* v0.68 harta & keluarga */
+.inv-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 8px; }
+.spark { flex: none; }
+.gain { color: var(--accent); font-weight: 700; }
+.fam-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }

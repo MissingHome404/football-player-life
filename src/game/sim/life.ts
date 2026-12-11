@@ -3,13 +3,15 @@
 // Setiap pengeluaran punya efek yang jelas, dan gaya hidup mahal susah diturunkan.
 
 import type { Career, CoachLevel, Life, Player, World } from '../types';
-import { clamp } from '../rng';
+import { Rng, clamp } from '../rng';
 import { addDays } from '../date';
 import { ageOn, computeCA } from '../gen/player';
 import { COACH_TIERS, econOf, levelOf, tierCost } from './economy';
 import { getAttr, setAttr } from './training';
 import { addFans, addMedia, addPartner } from './relations';
 import { replacePlayer } from './season';
+import { applyWealth, type WealthOp } from './wealth';
+import { familyStress } from './family';
 
 export type HouseId = Life['house'];
 export const HOUSES: Record<HouseId, { label: string; desc: string; cost: number; stress: number; fitness: number; rank: number }> = {
@@ -122,10 +124,13 @@ export function defaultLife(age: number, date: string): Life {
 export const priceOf = (item: ItemDef, econ: number) => Math.round(item.local ? item.price * econ : item.price);
 export const actionCost = (id: ActionId, econ: number) => Math.round(ACTIONS[id].local ? ACTIONS[id].cost * econ : ACTIONS[id].cost);
 
+/** v0.68 biaya perawatan rumah milik sendiri dibanding sewa */
+export const OWN_UPKEEP = 0.15;
+
 /** Biaya hidup per minggu: rumah, staf/suplemen, perawatan kendaraan */
 export function lifeCosts(career: Career, econ: number) {
   const life = career.life;
-  const house = HOUSES[life.house].cost * econ;
+  const house = HOUSES[life.house].cost * econ * (life.home?.id === life.house ? OWN_UPKEEP : 1);
   let subs = 0;
   for (const k of Object.keys(SUBS) as SubId[]) subs += subCost(k, subLevel(life, k), econ);
   const car = life.car ? ITEM_BY_ID[life.car] : undefined;
@@ -166,6 +171,8 @@ export function lifeStress(career: Career, age: number): [string, number][] {
   const s = items.reduce((t, i) => t + (i.stress ?? 0), 0);
   if (s) parts.push(['Barang kesukaanmu', s]);
   if (life.shockUntil && life.shockUntil > career.currentDate) parts.push(['Turun gaya hidup', 8]);
+  if (life.home && life.home.id === life.house) parts.push(['Rumah milik sendiri', -2]);
+  parts.push(...familyStress(career));
   return parts;
 }
 
@@ -242,7 +249,8 @@ export type LifeOp =
   | { op: 'sub'; id: SubId; level: CoachLevel }
   | { op: 'action'; id: ActionId }
   | { op: 'deposit'; amount: number }
-  | { op: 'withdraw'; amount: number };
+  | { op: 'withdraw'; amount: number }
+  | WealthOp;
 
 const fmt = (v: number) => `€${Math.round(v).toLocaleString('id-ID')}`;
 
@@ -398,6 +406,11 @@ export function applyLife(world: World, prev: Career, op: LifeOp): { world: Worl
       life.savings -= v;
       career.money += v;
       return done(`${fmt(v)} diambil dari tabungan.`);
+    }
+    default: {
+      // v0.68 rumah milik sendiri, rumah orang tua, investasi, bisnis
+      const r = applyWealth(career, op, econ, new Rng(`${career.characterSeed}:wealth:${career.week}:${op.op}`));
+      return r.ok ? done(r.text) : fail(r.text);
     }
   }
 }
