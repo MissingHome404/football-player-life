@@ -20,6 +20,7 @@ import { DRESSING_EVENTS } from './dressing';
 import { ARC_EVENTS } from './mind';
 import { AGENT_EVENTS } from './agent';
 import { POSTMATCH } from './interview';
+import { SHIRT_EVENTS } from './shirt';
 
 export interface EventCtx {
   world: World;
@@ -479,6 +480,7 @@ export const EVENTS: EventDef[] = [
   ...Object.values(AGENT_EVENTS),
   // wawancara setelah laga (interview.ts)
   POSTMATCH,
+  ...SHIRT_EVENTS,
 ];
 
 export const EVENT_BY_ID: Record<string, EventDef> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));

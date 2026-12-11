@@ -474,6 +474,10 @@ export interface Career {
   coachReports?: CoachReport[];
   /** v0.63 gaya jawaban wawancara setelah laga */
   mediaStyle?: { humble: number; bold: number; quiet: number; heart: number };
+  /** v0.64 nomor punggung per klub (terbaru di depan; [0] = klub sekarang bila clubId sama) */
+  shirts?: ShirtSpell[];
+  /** v0.64 momen penting karier untuk linimasa (terbaru di depan) */
+  moments?: Moment[];
   injury: Injury | null;
   /** riwayat cedera (terbaru di depan) */
   injuries?: InjuryRecord[];
@@ -858,6 +862,50 @@ export interface Loan {
   parentClubId: string;
   parentContract: Contract;
   until: string;
+}
+
+/** v0.64 nomor punggung yang kamu pakai di satu klub */
+export interface ShirtSpell {
+  clubId: string;
+  team: string;
+  number: number;
+  from: string;
+}
+
+export type MomentKind =
+  | 'start'
+  | 'academy'
+  | 'club'
+  | 'loan'
+  | 'debut'
+  | 'goal'
+  | 'apps'
+  | 'goals'
+  | 'hattrick'
+  | 'derby'
+  | 'best'
+  | 'trophy'
+  | 'award'
+  | 'cap'
+  | 'intlGoal'
+  | 'caps'
+  | 'captain'
+  | 'shirt'
+  | 'injury'
+  | 'comeback'
+  | 'season'
+  | 'retire';
+
+/** v0.64 satu momen di linimasa karier */
+export interface Moment {
+  key: string;
+  date: string;
+  kind: MomentKind;
+  title: string;
+  text?: string;
+  team?: string;
+  /** angka pendukung (mis. rating untuk "malam terbaik") */
+  val?: number;
 }
 
 export interface ClubSpell {

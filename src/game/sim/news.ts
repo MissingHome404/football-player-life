@@ -89,6 +89,8 @@ const FAN_TEXT = {
   heart: ['Merinding bacanya 🥹', 'Keluarganya pasti bangga banget', '{nick} sayang fans, fans sayang {nick} 💙', 'Ini alasan aku cinta klub ini'],
   blame: ['Wasit memang parah tadi', 'Jangan cari kambing hitam, {nick}', 'Setuju, keputusan wasit aneh banget', 'Siap-siap didenda nih 😬'],
   quiet: ['Diam itu emas?', 'Kenapa kabur dari wartawan?', 'Mungkin lagi kesal, wajar', 'Biar kaki yang bicara minggu depan'],
+  shirtBig: ['Nomor {n}! Beban berat, semoga kuat 🔥', 'Jersey {nick} nomor {n} langsung aku pesan', 'Nomor keramat, jangan sampai mengecewakan', 'Pantas! {nick} memang layak pakai nomor itu', 'Semoga nomor {n} bawa keberuntungan 🙏'],
+  shirt: ['Nomor {n}, oke juga', 'Selamat datang {nick}! Jersey nomor {n} siap dipesan', 'Nomor bukan masalah, yang penting performa', 'Nggak sabar lihat nomor {n} di lapangan'],
   critic: ['Berani juga kritik pelatih 😳', 'Ruang ganti bakal panas nih', 'Ada benarnya sih', 'Tidak profesional, urusan dalam jangan dibawa ke media'],
   leak: ['Kalau mau pergi, pergi saja. Jangan lewat agen 🙄', 'Agennya cuma cari komisi', 'Setia itu mahal ya {nick}', 'Kalau {nick} pergi, siapa gantinya?? 😭', 'Klub harus pasang harga tinggi!'],
   refused: ['Bagus! {nick} jangan dijual 💙', 'Kasihan {nick}, padahal itu kesempatan besar', 'Manajemen tegas, mantap', 'Semoga {nick} tetap fokus di sini'],
@@ -310,7 +312,7 @@ function leagueNews(c: Ctx, leagueId: string, me: boolean): void {
 }
 
 /** Total laga & gol senior pemain kita */
-function seniorTotals(k: Career): { apps: number; goals: number } {
+export function seniorTotals(k: Career): { apps: number; goals: number } {
   let apps = 0;
   let goals = 0;
   for (const s of k.stats) {
@@ -320,9 +322,9 @@ function seniorTotals(k: Career): { apps: number; goals: number } {
   }
   return { apps, goals };
 }
-const APP_MARKS = [1, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700];
-const GOAL_MARKS = [1, 10, 25, 50, 100, 150, 200, 250, 300, 400, 500];
-const crossed = (marks: number[], a: number, b: number) => marks.filter((x) => a < x && b >= x).pop();
+export const APP_MARKS = [1, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700];
+export const GOAL_MARKS = [1, 10, 25, 50, 100, 150, 200, 250, 300, 400, 500];
+export const crossed = (marks: number[], a: number, b: number) => marks.filter((x) => a < x && b >= x).pop();
 
 
 /** Tagih sikap di konferensi pers pra-laga setelah laganya selesai */
