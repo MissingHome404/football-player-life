@@ -940,3 +940,14 @@ input { font: inherit; }
 .nt-bar > span.ok { background: var(--accent); }
 .nt-bar > span.bad { background: #d9534f; }
 .nt-retire { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* v0.67 status di klub */
+.st-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.st-club { display: flex; align-items: center; gap: 8px; text-align: left; color: inherit; text-decoration: none; }
+.st-club > span { display: flex; flex-direction: column; }
+.st-level { font-size: 12px; font-weight: 700; color: var(--muted); }
+.st-level.lv2 { color: var(--accent-2); }
+.st-level.lv3 { color: var(--accent); }
+.st-level.lv4 { color: #e7b94b; }
+.st-bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 6px 0 4px; }
+.st-bar > span { display: block; height: 100%; background: var(--accent); }

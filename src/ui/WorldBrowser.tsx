@@ -13,6 +13,8 @@ import { DressingRoomPanel, ManagerTalkPanel } from './DressingRoom';
 import { NemesisPanel } from './NemesisPanel';
 import { AwardsPanel } from './AwardsPanel';
 import { MomentsPanel } from './Moments';
+import { ClubStandingPanel } from './ClubStanding';
+import { STANDING, standingOf } from '../game/sim/legend';
 import { clubNumbers, myShirt } from '../game/sim/shirt';
 import { NationalView } from './NationalView';
 import { LeagueHistory, LeagueStats, StatsView } from './StatsView';
@@ -192,7 +194,10 @@ export function WorldBrowser() {
           )}
           {k === 'awards' && career && (
             <div className="rel-page">
-              <AwardsPanel />
+              <div>
+                <AwardsPanel />
+                <ClubStandingPanel />
+              </div>
               <MomentsPanel />
             </div>
           )}
@@ -612,6 +617,12 @@ function ClubView({ clubId }: { clubId: string }) {
   const rivals = rivalsOf(world, club);
   const career = useGame((s) => s.career);
   const numbers = useMemo(() => clubNumbers(idx.squadByClub.get(clubId) ?? [], clubId, career), [idx, clubId, career]);
+  const myStanding = useMemo(() => {
+    const me = career ? idx.playerById.get(career.playerId) : undefined;
+    if (!career || !me) return null;
+    const st = standingOf(career, me, club);
+    return st.rec.apps > 0 ? st : null;
+  }, [career, idx, club]);
   const squad = (idx.squadByClub.get(clubId) ?? [])
     .filter((p) => (tab === 'youth' ? p.isYouth : !p.isYouth))
     .sort((a, b) => POS_ORDER[a.mainPosition] - POS_ORDER[b.mainPosition] || b.ca - a.ca);
@@ -674,6 +685,14 @@ function ClubView({ clubId }: { clubId: string }) {
             {devMode && ` · MM ${manager.manManagement} · Youth ${manager.workingWithYoungsters} · Tak ${manager.tacticalKnowledge}`}
           </div>
         </InfoCard>
+        {myStanding && (
+          <InfoCard label="Statusmu di klub ini">
+            <b>{STANDING[myStanding.level]}</b>
+            <div className="muted small">
+              {myStanding.rec.apps} laga · {myStanding.rec.goals} gol · {myStanding.rec.seasons} musim
+            </div>
+          </InfoCard>
+        )}
         <InfoCard label="Stadion">
           {stadiumName(world, club)}
           <div className="muted small">{num(club.stadiumCapacity)} kursi</div>

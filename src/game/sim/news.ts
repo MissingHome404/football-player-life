@@ -89,6 +89,7 @@ const FAN_TEXT = {
   heart: ['Merinding bacanya 🥹', 'Keluarganya pasti bangga banget', '{nick} sayang fans, fans sayang {nick} 💙', 'Ini alasan aku cinta klub ini'],
   blame: ['Wasit memang parah tadi', 'Jangan cari kambing hitam, {nick}', 'Setuju, keputusan wasit aneh banget', 'Siap-siap didenda nih 😬'],
   quiet: ['Diam itu emas?', 'Kenapa kabur dari wartawan?', 'Mungkin lagi kesal, wajar', 'Biar kaki yang bicara minggu depan'],
+  legend: ['LEGENDA! 💙💙💙', 'Bikin patung di depan stadion sekarang juga', 'Anak cucuku harus tahu nama {nick}', 'Satu dari yang terbaik yang pernah memakai jersey ini', 'Terima kasih untuk semua kenangannya, {nick} 🙏'],
   natRetire: ['Terima kasih untuk semuanya, {nick} 🙏', 'Timnas kehilangan pemain besar', 'Terlalu cepat! Masih bisa main dua tahun lagi', 'Legenda. Akhir sebuah era 😢', 'Respect. Waktunya fokus di klub'],
   natCap: ['Kapten kita! 💪', 'Pantas jadi kapten, mentalnya juara', 'Ban kapten di lengan yang tepat', 'Bawa kita juara, Kapten {nick}!'],
   shirtBig: ['Nomor {n}! Beban berat, semoga kuat 🔥', 'Jersey {nick} nomor {n} langsung aku pesan', 'Nomor keramat, jangan sampai mengecewakan', 'Pantas! {nick} memang layak pakai nomor itu', 'Semoga nomor {n} bawa keberuntungan 🙏'],
