@@ -24,6 +24,8 @@ import { ROLES } from '../game/data/roles';
 import { POSITION_LABEL } from '../game/data/attributes';
 import { pendingChoices, stressTarget } from '../game/sim/week';
 import { PLAN_INFO } from '../game/sim/injury';
+import { FEAR_LABEL } from '../game/sim/rehab';
+import { MedicalPanel } from './Rehab';
 import type { Activity, CoachKind, CoachLevel, Intensity, MatchRecord, Message, SeasonStat, TrainingFocus } from '../game/types';
 import { ClubFixtures, nextFixture, shortDate } from './LeagueSeason';
 import { nextCupTie } from '../game/sim/cup';
@@ -106,6 +108,12 @@ export function StatusStrip() {
             <span className="warn" title="Baru pulih dari cedera: risiko cedera lebih tinggi, terutama di bagian yang sama.">
               {' '}
               · Rawan kambuh {career.fragile.weeks} mg lagi ({career.fragile.part})
+            </span>
+          )}
+          {!career.injury && career.fear && (
+            <span className="warn" title="Rasa takut setelah cedera panjang: Bravery, Aggression, dan Tackling turun di laga. Hilang setelah beberapa laga.">
+              {' '}
+              · {FEAR_LABEL[career.fear.level]} masuk duel (±{career.fear.left} laga)
             </span>
           )}
           {(career.ban?.club ?? 0) > 0 && <span className="loss"> · Skorsing klub {career.ban!.club} laga</span>}
@@ -360,6 +368,7 @@ export function PlanView() {
       <div className="home-grid">
         <PlanPanel />
         <div className="home-side">
+          <MedicalPanel />
           <ReportPanel />
           <CoachReportPanel />
         </div>

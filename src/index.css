@@ -957,3 +957,15 @@ input { font: inherit; }
 .spark { flex: none; }
 .gain { color: var(--accent); font-weight: 700; }
 .fam-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+
+/* v0.69 rehab */
+.rehab { margin-top: 10px; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.panel > h2 + .rehab, .panel > h2 + p + .rehab { margin-top: 0; border-top: 0; padding-top: 0; }
+.rehab-inj { display: grid; gap: 4px; }
+.rehab-steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0 2px; padding: 0; }
+.rehab-steps li { font-size: 11px; text-align: center; padding: 4px 2px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.rehab-steps li.done { border-color: var(--accent-2); color: var(--text); }
+.rehab-steps li.cur { border-color: var(--accent); background: rgba(63, 191, 127, .18); color: #fff; font-weight: 700; }
+.rehab .bar { height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.rehab .bar span { display: block; height: 100%; background: var(--accent); }
+.rehab-map { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

@@ -43,6 +43,7 @@ import { natCareerWeek } from './natcareer';
 import { preseasonWeek } from './preseason';
 import { legendWeek } from './legend';
 import { familyWeek } from './family';
+import { rehabWeek } from './rehab';
 import { wealthWeek } from './wealth';
 import {
   markTrend,
@@ -530,6 +531,7 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   shirtWeek({ world: w, career, player, notes });
   // Keluarga kecil: kehamilan, kelahiran, anak jadi maskot
   familyWeek({ world: w, career, player, notes });
+  rehabWeek({ career, prev, player, notes });
   // Status di klub, legenda, laga testimonial
   legendWeek({ world: w, prev, career, player, notes });
   // Linimasa momen karier (dibandingkan dengan awal minggu, jadi dipanggil paling akhir)

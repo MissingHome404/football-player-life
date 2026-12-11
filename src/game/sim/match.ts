@@ -17,6 +17,7 @@ import { clubKey, tacticFam } from './understanding';
 import { matchVenue, rivalry } from './rivals';
 import { leagueStakes } from './stakes';
 import { applyMind, mindRating } from './mind';
+import { applyFear, fearRating } from './rehab';
 import { applyCondition, conditionSelection, sharpRating } from './condition';
 
 type Group = 'GK' | 'DEF' | 'MID' | 'ATT';
@@ -207,6 +208,7 @@ export function engineGame(o: {
     applyBadges(user.a, career.badges);
     applyMind(user.a, career);
     applyCondition(user.a, career);
+    applyFear(user.a, career);
     for (const k of ['pace', 'acc', 'sta'] as const) user.a[k] *= fit;
   }
   const ourTeam: ETeam = {
@@ -230,6 +232,7 @@ export function engineGame(o: {
     applyBadges(a, career.badges);
     applyMind(a, career);
     applyCondition(a, career);
+    applyFear(a, career);
     for (const k of ['pace', 'acc', 'sta'] as const) a[k] *= fit;
     a.inj = injuryRisk(p) * injuryFactor(career);
     const formation = o.ours.tactic?.formation ?? o.ours.formation;
@@ -428,7 +431,7 @@ export function userMatch(
     }
   } else {
     perf = performance(rng, p, status, teamCA, score, career.fitness);
-    if (perf.rating !== undefined) perf.rating = Math.round(clamp(perf.rating + mindRating(career) + sharpRating(career), 4, 10) * 10) / 10;
+    if (perf.rating !== undefined) perf.rating = Math.round(clamp(perf.rating + mindRating(career) + sharpRating(career) + fearRating(career), 4, 10) * 10) / 10;
   }
   const rec: MatchRecord = { date, comp, season, team, opponent, opponentId, home, score, status, ...perf, ...extra };
   // suasana laga: stadion, penonton, derby

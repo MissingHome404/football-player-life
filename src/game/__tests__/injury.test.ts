@@ -41,13 +41,13 @@ describe('cedera', () => {
     expect(c.injuries![0]).toMatchObject({ name: inj.name, part: inj.part, weeks: inj.weeks, where: 'latihan' });
     const msg = c.inbox[0];
     expect(msg.eventId).toBe('injury_plan');
-    expect(msg.choices).toHaveLength(3);
+    expect(msg.choices).toHaveLength(inj.weeks! >= 4 ? 4 : 3);
     expect(INJURIES.some((x) => x[1] === inj.part)).toBe(true);
   });
 
   it('pilihan: aman sesuai jadwal, cepat lebih singkat, fisio bayar (atau jatuh ke aman kalau uang kurang)', () => {
     const { world, career, player } = start('INJ-B');
-    const base = injureUntil(career, player, 'berat', 'b');
+    const base = injureUntil(career, player, 'sedang', 'b');
     const weeks = base.career.injury!.weeks!;
     const msgId = base.career.inbox[0].id;
     const pick = (choice: number, money: number) => {
