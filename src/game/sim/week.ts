@@ -36,6 +36,7 @@ import { mindWeek } from './mind';
 import { agentWeek } from './agent';
 import { conditionWeek, noteMonthAttrs, reportWeek } from './condition';
 import { livingWeek, seasonTurnover } from './living';
+import { interviewWeek } from './interview';
 import {
   markTrend,
   ratingMultiplier,
@@ -510,6 +511,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   agentWeek({ world: w, career, player, notes, ctx: makeCtx(w, career, player, new Rng(`${career.characterSeed}:agentctx:${career.week}`)) });
   // Laporan bulanan pelatih
   reportWeek({ world: w, career, player, notes });
+  // Wawancara setelah laga yang menonjol
+  interviewWeek({ world: w, career, player, games: games.map((g) => g.rec) });
   w = withPlayer(w, player);
 
   // 8. Event inbox
