@@ -22,6 +22,7 @@ import {
   tournamentKind,
 } from '../game/sim/national';
 import type { IntlFixture, Tournament } from '../game/types';
+import { trustLabel } from '../game/sim/natcareer';
 import { shortDate } from './LeagueSeason';
 
 const MONTH: Record<string, string> = { '03': 'Maret', '06': 'Juni', '09': 'September', '10': 'Oktober', '11': 'November' };
@@ -115,6 +116,7 @@ export function NationalPanel() {
         )}
       </div>
       {nc.debut && <p className="muted small">Debut senior {shortDate(nc.debut)}</p>}
+      <NatCoachCard />
       {next && (
         <p className="small">
           <span className="muted">Berikutnya:</span> {next.label} · {shortDate(next.date)}
@@ -131,6 +133,76 @@ export function NationalPanel() {
       )}
 
     </section>
+  );
+}
+
+/** v0.65 pelatih timnas, kepercayaannya, ban kapten, dan pensiun dari timnas */
+function NatCoachCard() {
+  const career = useGame((s) => s.career)!;
+  const idx = useGame((s) => s.idx)!;
+  const retire = useGame((s) => s.retireIntl);
+  const [ask, setAsk] = useState(false);
+  const [done, setDone] = useState('');
+  const p = idx.playerById.get(career.playerId)!;
+  const nc = career.intl;
+  if (!nc) return null;
+  const age = ageOn(p.birthDate, career.currentDate);
+  const coach = nc.coach;
+  const pct = coach ? Math.round(((coach.trust + 50) / 100) * 100) : 50;
+  return (
+    <div className="nt-coach small">
+      {coach && (
+        <>
+          <div>
+            <span className="muted">Pelatih timnas:</span> <b>{coach.name}</b>
+            {coach.nat !== p.nationalityId && <span className="muted"> ({countryName(coach.nat)})</span>}
+            <span className="muted"> · sejak {coach.since.slice(0, 4)}</span>
+          </div>
+          <div className="nt-trust">
+            <span className="muted">Kepercayaan:</span> <b>{trustLabel(coach.trust)}</b>
+            <span className="nt-bar" aria-hidden>
+              <span style={{ width: `${pct}%` }} className={coach.trust >= 10 ? 'ok' : coach.trust <= -10 ? 'bad' : ''} />
+            </span>
+          </div>
+        </>
+      )}
+      {nc.captain ? (
+        <div>
+          <span className="pill ok">©️ {nc.captain === 'captain' ? 'Kapten timnas' : 'Wakil kapten timnas'}</span>
+          {nc.captain === 'vice' && nc.captainName && <span className="muted"> · kapten: {nc.captainName}</span>}
+        </div>
+      ) : (
+        nc.captainName && (
+          <div className="muted">
+            Kapten timnas: {nc.captainName}
+          </div>
+        )
+      )}
+      {nc.retired ? (
+        <p className="muted">🎖️ Pensiun dari timnas sejak {shortDate(nc.retired)}.</p>
+      ) : (
+        age >= 29 &&
+        nc.caps > 0 &&
+        !career.retired &&
+        (done ? (
+          <p>{done}</p>
+        ) : ask ? (
+          <div className="nt-retire">
+            <span>Yakin pensiun dari timnas? Ini tidak bisa dibatalkan.</span>
+            <button className="small danger" onClick={() => setDone(retire())}>
+              Ya, pensiun
+            </button>
+            <button className="small ghost" onClick={() => setAsk(false)}>
+              Batal
+            </button>
+          </div>
+        ) : (
+          <button className="small ghost" onClick={() => setAsk(true)}>
+            Pensiun dari timnas…
+          </button>
+        ))
+      )}
+    </div>
   );
 }
 

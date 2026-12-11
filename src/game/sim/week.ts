@@ -39,6 +39,7 @@ import { livingWeek, seasonTurnover } from './living';
 import { interviewWeek } from './interview';
 import { momentsWeek } from './moments';
 import { shirtWeek } from './shirt';
+import { natCareerWeek } from './natcareer';
 import {
   markTrend,
   ratingMultiplier,
@@ -515,6 +516,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   reportWeek({ world: w, career, player, notes });
   // Wawancara setelah laga yang menonjol
   interviewWeek({ world: w, career, player, games: games.map((g) => g.rec) });
+  // Karier timnas: pelatih, kepercayaan, debut, dicoret, kapten, pensiun timnas
+  natCareerWeek({ world: w, prev, career, player, notes });
   // Nomor punggung: pilih saat gabung klub, nomor ikonik saat kamu pantas
   shirtWeek({ world: w, career, player, notes });
   // Linimasa momen karier (dibandingkan dengan awal minggu, jadi dipanggil paling akhir)
