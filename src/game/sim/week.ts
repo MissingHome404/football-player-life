@@ -41,6 +41,7 @@ import { momentsWeek } from './moments';
 import { shirtWeek } from './shirt';
 import { natCareerWeek } from './natcareer';
 import { preseasonWeek } from './preseason';
+import { legendWeek } from './legend';
 import {
   markTrend,
   ratingMultiplier,
@@ -523,6 +524,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   natCareerWeek({ world: w, prev, career, player, notes });
   // Nomor punggung: pilih saat gabung klub, nomor ikonik saat kamu pantas
   shirtWeek({ world: w, career, player, notes });
+  // Status di klub, legenda, laga testimonial
+  legendWeek({ world: w, prev, career, player, notes });
   // Linimasa momen karier (dibandingkan dengan awal minggu, jadi dipanggil paling akhir)
   momentsWeek({ world: w, prev, career, player, games: games.map((g) => g.rec) });
   w = withPlayer(w, player);

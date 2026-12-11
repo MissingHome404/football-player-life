@@ -480,6 +480,12 @@ export interface Career {
   moments?: Moment[];
   /** v0.66 pra-musim klubmu: kamp, tur, jadwal laga uji coba */
   preseason?: PreseasonState;
+  /** v0.67 status tertinggi yang sudah dicapai per klub (0 pendatang baru .. 4 legenda klub) */
+  standing?: Record<string, number>;
+  /** v0.67 laga testimonial yang dijadwalkan / sudah dimainkan */
+  testimonial?: { clubId: string; date: string; opp: string; played: boolean; revenue?: number };
+  /** klub yang sudah menggelar testimonial untukmu */
+  testimonials?: string[];
   injury: Injury | null;
   /** riwayat cedera (terbaru di depan) */
   injuries?: InjuryRecord[];
@@ -921,6 +927,7 @@ export type MomentKind =
   | 'comeback'
   | 'season'
   | 'tour'
+  | 'legend'
   | 'natCaptain'
   | 'intlRetire'
   | 'retire';
