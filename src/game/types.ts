@@ -494,7 +494,9 @@ export interface Career {
   /** generasi keluarga: 1 = pemain pertama; pendahulu dari yang tertua */
   dynasty?: { generation: number; ancestors: DynastyMember[] };
   /** masa rawan setelah kembali dari cedera: sisa minggu, pengali risiko cedera, bagian tubuh */
-  fragile?: { weeks: number; factor: number; part: InjuryPart };
+  fragile?: { weeks: number; factor: number; part: InjuryPart; /** v0.69 cedera berat tanpa operasi: bisa gagal pulih */ cons?: boolean };
+  /** v0.69 trauma setelah cedera panjang: ragu dalam duel, hilang setelah beberapa laga */
+  fear?: { level: number; left: number; part: InjuryPart; since: string; psych?: boolean };
   /** sisa laga skorsing: klub (liga/U19/amatir) dan timnas */
   ban?: { club: number; nat: number };
   plan: WeekPlan;
@@ -1049,7 +1051,18 @@ export interface Injury {
   part?: InjuryPart;
   severity?: 'ringan' | 'sedang' | 'berat';
   plan?: InjuryPlan;
+  /** v0.69 penanganan cedera berat */
+  surgery?: InjurySurgery;
+  /** sudah minta pendapat dokter kedua */
+  second?: boolean;
+  /** kemunduran selama rehab */
+  setbacks?: number;
+  /** fase rehab terakhir yang diberitakan */
+  phase?: number;
+  /** kejadian rehab yang sudah muncul */
+  seen?: string[];
 }
+export type InjurySurgery = 'klub' | 'spesialis' | 'konservatif';
 
 /** Riwayat cedera pemain kita */
 export interface InjuryRecord {

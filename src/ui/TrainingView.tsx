@@ -3,6 +3,7 @@
 // laporan pelatih, laporan latihan, dan laporan medis.
 
 import { useState } from 'react';
+import { RehabBlock } from './Rehab';
 import { useGame } from './store';
 import { PageTitle } from './CareerHome';
 import { AttrValue } from './components';
@@ -365,10 +366,14 @@ export function TrainingView() {
             {career.fragile && (
               <>
                 <dt>Masa rawan</dt>
-                <dd>Baru pulih dari cedera {career.fragile.part}, {career.fragile.weeks} mg lagi</dd>
+                <dd>
+                  Baru pulih dari cedera {career.fragile.part}, {career.fragile.weeks} mg lagi
+                  {career.fragile.cons ? ' (tanpa operasi, dipantau ketat)' : ''}
+                </dd>
               </>
             )}
           </dl>
+          <RehabBlock />
         </section>
       </div>
     </div>

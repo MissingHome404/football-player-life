@@ -13,7 +13,8 @@ import { recentForm } from './match';
 import { squadOf } from './season';
 import { startSpell } from './transfer';
 import { setMate } from './relations';
-import { injuryPlanEvent } from './injury';
+import { injuryPlanEvent, injurySurgeryEvent } from './injury';
+import { REHAB_EVENTS } from './rehab';
 import { controversyEvent, sponsorOfferEvent } from './social';
 import { STORY_EVENTS } from './stories';
 import { DRESSING_EVENTS } from './dressing';
@@ -473,6 +474,8 @@ export const EVENTS: EventDef[] = [
   },
   // rencana pemulihan cedera (pesan dibuat oleh injury.ts, tidak muncul acak)
   injuryPlanEvent,
+  injurySurgeryEvent,
+  ...REHAB_EVENTS,
   // media sosial (dibuat oleh social.ts)
   controversyEvent,
   sponsorOfferEvent,
