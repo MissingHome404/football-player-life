@@ -9,6 +9,7 @@ import { SaveControls } from './SavePanel';
 import { HomeView, InboxView, MatchesView, PlanView } from './CareerHome';
 import { TransferPanel } from './TransferPanel';
 import { RelationsPanel } from './RelationsPanel';
+import { FansPanel } from './FansPanel';
 import { DressingRoomPanel, ManagerTalkPanel } from './DressingRoom';
 import { NemesisPanel } from './NemesisPanel';
 import { AwardsPanel } from './AwardsPanel';
@@ -184,6 +185,7 @@ export function WorldBrowser() {
             <div className="rel-page">
               <div>
                 <RelationsPanel />
+                <FansPanel />
                 <DressingRoomPanel />
               </div>
               <div>
