@@ -80,9 +80,16 @@ export interface Contract {
   wagePerWeek: number; // EUR
   expires: string; // YYYY-MM-DD
   role: SquadRole;
+  /** v0.60 klausul pelepasan (EUR): klub yang sanggup membayar tidak bisa ditolak */
   releaseClause?: number;
   /** bonus performa (EUR, sebelum pajak); kontrak lama tidak punya */
   bonus?: ContractBonus;
+  /** v0.60 kenaikan gaji tiap awal musim (1 Juli), mis. 0.05 = 5% */
+  raise?: number;
+  /** tahun kenaikan gaji terakhir */
+  raised?: number;
+  /** v0.60 bonus loyalitas (EUR): cair kalau kontrak dijalani sampai habis atau diperpanjang */
+  loyalty?: number;
 }
 
 /** Bonus performa di kontrak: per laga, per gol/assist/clean sheet, per trofi */
@@ -738,11 +745,43 @@ export interface Relations {
 }
 
 export type AgentTier = 'lokal' | 'regional' | 'super';
+/** v0.60 gaya kerja agent */
+export type AgentStyle = 'negosiator' | 'rakus' | 'setia' | 'agresif';
 export interface Agent {
   tier: AgentTier;
   name: string;
   fee: number; // potongan dari gaji dan bonus, 0-1
   since: string;
+  /** v0.60; save lama: diturunkan dari nama */
+  style?: AgentStyle;
+  /** kemampuan negosiasi 1-20 */
+  skill?: number;
+  /** hubunganmu dengan agent 0-100 (rendah: dia bisa mundur) */
+  trust?: number;
+}
+
+/** v0.60 klausul tambahan di tawaran kontrak */
+export interface OfferClauses {
+  release?: number;
+  raise?: number;
+  loyalty?: number;
+}
+
+/** v0.60 jalannya negosiasi satu tawaran */
+export interface Negotiation {
+  /** ronde yang sudah dipakai (maks 3) */
+  round: number;
+  /** kesabaran klub 0-100; habis = klub mundur */
+  patience: number;
+  /** ruang tawar klub tersisa (dalam persen gaji awal) */
+  flex: number;
+  /** gaji awal sebelum negosiasi */
+  base: number;
+  log: { by: 'kamu' | 'klub' | 'agent'; text: string }[];
+  /** klub bilang ini tawaran final */
+  final?: boolean;
+  /** permintaan yang sudah dikabulkan (tidak bisa diminta dua kali) */
+  got?: string[];
 }
 
 export type OfferType = 'transfer' | 'bebas' | 'pinjaman' | 'perpanjangan';
@@ -759,7 +798,13 @@ export interface Offer {
   signOn: number; // bonus tanda tangan
   bonus?: ContractBonus;
   fee: number; // biaya transfer yang dibayar klub (info)
+  /** save lama: negosiasi satu kali sudah dipakai */
   negotiated?: boolean;
+  /** v0.60 */
+  nego?: Negotiation;
+  clauses?: OfferClauses;
+  /** klausul pelepasan klub lama yang dibayar klub ini */
+  viaClause?: boolean;
 }
 
 export interface Loan {

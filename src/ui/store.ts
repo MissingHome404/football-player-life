@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { World, Player, Club, Career, WeekPlan, AgentTier } from '../game/types';
+import type { World, Player, Club, Career, WeekPlan, Agent } from '../game/types';
 import type { Position } from '../game/data/attributes';
 import type { CharacterRoll } from '../game/gen/character';
 import type { GenerateOptions } from '../game/gen/world';
@@ -17,7 +17,9 @@ import { retireCareer } from '../game/sim/retire';
 import { fullName } from '../game/gen/names';
 import { ageOn } from '../game/gen/player';
 import { advanceWeek, newCareer, pendingChoices, resolveChoice } from '../game/sim/week';
-import { acceptOffer, hireAgent, negotiate, rejectOffer, type Ask } from '../game/sim/transfer';
+import { acceptOffer, rejectOffer } from '../game/sim/transfer';
+import { hireAgent } from '../game/sim/agent';
+import { negotiate, type Demand } from '../game/sim/nego';
 import { applyWish, initRelations } from '../game/sim/relations';
 import { applyLife, type LifeOp } from '../game/sim/life';
 import { talkToManager, type TalkTopic } from '../game/sim/dressing';
@@ -121,8 +123,9 @@ interface State {
   acceptOffer: (offerId: string) => void;
   rejectOffer: (offerId: string) => void;
   /** Hasilnya teks jawaban klub */
-  negotiate: (offerId: string, ask: Ask) => string;
-  hireAgent: (tier: AgentTier) => void;
+  /** v0.60 satu ronde negosiasi; hasilnya jawaban klub */
+  negotiate: (offerId: string, demand: Demand) => string;
+  hireAgent: (agent: Agent) => void;
   fireAgent: () => void;
   setWish: (patch: Partial<Pick<Career, 'listed' | 'wantsLoan'>>) => void;
   /** v0.57 bicara empat mata dengan manajer; hasilnya jawaban manajer */
@@ -413,18 +416,18 @@ export const useGame = create<State>((set, get) => ({
     set({ career: rejectOffer(c, offerId) });
     void get().saveNow();
   },
-  negotiate: (offerId, ask) => {
+  negotiate: (offerId, demand) => {
     const { world, career } = get();
     if (!world || !career) return '';
-    const r = negotiate(world, career, offerId, ask);
+    const r = negotiate(world, career, offerId, demand);
     set({ career: r.career });
     void get().saveNow();
     return r.result;
   },
-  hireAgent: (tier) => {
-    const { career, idx } = get();
-    if (!career || !idx) return;
-    set({ career: hireAgent(career, idx.playerById.get(career.playerId)!, tier, career.characterSeed) });
+  hireAgent: (agent) => {
+    const { career } = get();
+    if (!career) return;
+    set({ career: hireAgent(career, agent) });
     void get().saveNow();
   },
   fireAgent: () => {

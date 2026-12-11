@@ -11,8 +11,10 @@ import { addDays } from '../game/date';
 import { fullName } from '../game/gen/names';
 import { groupOf } from '../game/sim/match';
 import { squadOf } from '../game/sim/season';
-import { AGENT_INFO, SETTLE_DAYS, agentAvailable, marketValue, transferWindow } from '../game/sim/transfer';
-import type { AgentTier, ContractBonus, Offer, PlayingStyle } from '../game/types';
+import { SETTLE_DAYS, marketValue, transferWindow } from '../game/sim/transfer';
+import type { ContractBonus, Offer, PlayingStyle } from '../game/types';
+import { AgentSection, ClauseList, NegoBox } from './AgentNego';
+import { negoOpen } from '../game/sim/nego';
 import { bonusOf } from '../game/sim/bonus';
 
 const TYPE_LABEL: Record<Offer['type'], string> = {
@@ -33,8 +35,6 @@ const STYLE_LABEL: Record<PlayingStyle, string> = {
 
 const pressure = (fans: number) =>
   fans < 100_000 ? 'Rendah' : fans < 600_000 ? 'Sedang' : fans < 2_000_000 ? 'Tinggi' : 'Sangat tinggi';
-
-const TIERS: AgentTier[] = ['lokal', 'regional', 'super'];
 
 /** Daftar bonus performa kontrak (angka kotor, sebelum pajak & agent) */
 export function BonusList({ b }: { b: ContractBonus }) {
@@ -124,10 +124,7 @@ function BonusPanel() {
 export function TransferPanel() {
   const career = useGame((s) => s.career)!;
   const idx = useGame((s) => s.idx)!;
-  const hire = useGame((s) => s.hireAgent);
-  const fire = useGame((s) => s.fireAgent);
   const setWish = useGame((s) => s.setWish);
-  const [showAgents, setShowAgents] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmRetire, setConfirmRetire] = useState(false);
@@ -140,8 +137,6 @@ export function TransferPanel() {
   const age = ageOn(p.birthDate, date);
   const senior = !!p.contract && !p.isYouth;
   const parent = career.loan ? idx.clubById.get(career.loan.parentClubId) : undefined;
-  const agent = career.agent;
-  const agentRank = agent ? TIERS.indexOf(agent.tier) : -1;
   const settledUntil = career.signed && addDays(career.signed, SETTLE_DAYS) > date ? addDays(career.signed, SETTLE_DAYS) : null;
 
   return (
@@ -164,6 +159,10 @@ export function TransferPanel() {
                 s/d {shortDate(career.loan ? career.loan.until : p.contract.expires)} {(career.loan ? career.loan.until : p.contract.expires).slice(0, 4)}
               </div>
               {parent && <div className="muted small">Dipinjamkan dari {parent.name}</div>}
+              {!p.isYouth && !career.loan && <ClauseList c={p.contract} />}
+              {!p.isYouth && !career.loan && p.contract.role === 'Inti' && !p.contract.releaseClause && (
+                <div className="muted small">Tanpa klausul pelepasan, klubmu bisa menolak menjualmu.</div>
+              )}
             </div>
           </>
         ) : (
@@ -184,60 +183,7 @@ export function TransferPanel() {
 
       <BonusPanel />
 
-      <div className="tr-agent">
-        <h3>Agent</h3>
-        {agent ? (
-          <div className="tr-row">
-            <div>
-              <b>{agent.name}</b>
-              <div className="muted small">
-                {AGENT_INFO[agent.tier].label} · komisi {Math.round(agent.fee * 100)}% dari gaji dan bonus
-              </div>
-            </div>
-            <div className="tr-actions">
-              {agentRank < 2 && (
-                <button className="ghost small" onClick={() => setShowAgents(!showAgents)} aria-expanded={showAgents}>
-                  Ganti
-                </button>
-              )}
-              <button className="ghost small" onClick={fire}>
-                Lepas
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className="muted small">
-            Belum punya agent. Tanpa agent, tawaran hanya datang dari klub di negaramu dan gajimu lebih kecil.
-          </p>
-        )}
-        {(!agent || showAgents) && (
-          <div className="tr-tiers">
-            {TIERS.filter((t) => TIERS.indexOf(t) > agentRank).map((t) => {
-              const info = AGENT_INFO[t];
-              const ok = agentAvailable(t, p);
-              return (
-                <div key={t} className={`tr-tier ${ok ? '' : 'locked'}`}>
-                  <b>{info.label}</b>
-                  <span className="muted small">
-                    {info.desc} Komisi {Math.round(info.fee * 100)}%.
-                  </span>
-                  {!ok && <span className="small warn">{info.need}</span>}
-                  <button
-                    className="chip"
-                    disabled={!ok}
-                    onClick={() => {
-                      hire(t);
-                      setShowAgents(false);
-                    }}
-                  >
-                    Sewa
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <AgentSection />
 
       {senior && !career.loan && (
         <div className="tr-wish">
@@ -342,8 +288,8 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
   const go = useGame((s) => s.go);
   const accept = useGame((s) => s.acceptOffer);
   const reject = useGame((s) => s.rejectOffer);
-  const negotiate = useGame((s) => s.negotiate);
   const [confirm, setConfirm] = useState(false);
+  const [nego, setNego] = useState(false);
 
   const p = idx.playerById.get(career.playerId)!;
   const club = idx.clubById.get(o.clubId)!;
@@ -356,8 +302,7 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
     .sort((a, b) => b.ca - a.ca);
   const better = rivals.filter((q) => q.ca > p.ca + 2).length;
   const top = rivals[0];
-  const canAskRole = o.role !== 'Inti';
-  const ask = (a: 'gaji' | 'peran' | 'bonus') => onNote(negotiate(o.id, a));
+  const canNego = negoOpen(o);
 
   return (
     <article className="offer">
@@ -371,7 +316,7 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
             <Flag id={club.countryId} /> {league.name} <Stars value={league.reputation / 20} />
           </div>
         </div>
-        <span className="pill">{TYPE_LABEL[o.type]}</span>
+        <span className="pill">{o.viaClause ? 'Klausul pelepasan' : TYPE_LABEL[o.type]}</span>
       </header>
 
       <dl className="offer-grid">
@@ -405,9 +350,17 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
             <dd>{money(o.signOn)}</dd>
           </>
         )}
+        {o.clauses && (o.clauses.release || o.clauses.raise || o.clauses.loyalty) ? (
+          <>
+            <dt>Klausul</dt>
+            <dd>
+              <ClauseList c={o.clauses} />
+            </dd>
+          </>
+        ) : null}
         {o.fee > 0 && (
           <>
-            <dt>Biaya transfer</dt>
+            <dt>{o.viaClause ? 'Klausul ditebus' : 'Biaya transfer'}</dt>
             <dd>{money(o.fee)}</dd>
           </>
         )}
@@ -457,19 +410,9 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
             <button className="primary small-btn" onClick={() => setConfirm(true)}>
               Terima
             </button>
-            {!o.negotiated && o.type !== 'pinjaman' && (
-              <button className="ghost small" onClick={() => ask('gaji')} title="Satu kali negosiasi per tawaran">
-                Minta gaji +20%
-              </button>
-            )}
-            {!o.negotiated && o.bonus && (
-              <button className="ghost small" onClick={() => ask('bonus')} title="Satu kali negosiasi per tawaran">
-                Minta bonus +50%
-              </button>
-            )}
-            {!o.negotiated && canAskRole && (
-              <button className="ghost small" onClick={() => ask('peran')} title="Satu kali negosiasi per tawaran">
-                Minta peran lebih besar
+            {(canNego || o.nego) && (
+              <button className={`ghost small ${nego ? 'sel' : ''}`} aria-expanded={nego} onClick={() => setNego(!nego)}>
+                {nego ? 'Tutup negosiasi' : canNego ? 'Negosiasi' : 'Riwayat negosiasi'}
               </button>
             )}
             <button className="ghost small" onClick={() => reject(o.id)}>
@@ -478,9 +421,10 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
           </>
         )}
       </div>
+      {nego && <NegoBox offer={o} onNote={onNote} />}
       <div className="muted small">
         Berlaku s/d {shortDate(o.expires)}
-        {o.negotiated && ' · sudah dinegosiasi'}
+        {!canNego && ' · klub tidak mau menawar lagi'}
       </div>
     </article>
   );

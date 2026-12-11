@@ -3,7 +3,7 @@
 // dari klub yang levelnya cocok dan cukup mengenalmu. Agent memperluas jangkauan
 // dan menaikkan gaji, tapi memotong penghasilan.
 
-import { makeBonus, raiseBonus } from './bonus';
+import { makeBonus } from './bonus';
 import { badgeValue } from './badges';
 import type { AgentTier, Career, Club, ClubSpell, Message, Offer, Player, SquadRole, World } from '../types';
 import type { EventCtx, EventDef } from './events';
@@ -11,11 +11,12 @@ import { Rng, clamp } from '../rng';
 import { addDays, yearOf } from '../date';
 import { ageOn } from '../gen/player';
 import { wageFor } from '../gen/world';
-import { generateName, fullName } from '../gen/names';
 import { COUNTRY_BY_ID } from '../data/countries';
 import { groupOf, recentForm } from './match';
 import { clubStrengths, replacePlayer, seasonEnd, squadOf } from './season';
 import { addFans, addManager, syncClub } from './relations';
+import { addNews, comments, hypeOf, nickOf, paper } from './news';
+import { agentDealDone, leakBoost } from './agent';
 
 export const AGENT_INFO: Record<
   AgentTier,
@@ -42,7 +43,7 @@ export const AGENT_INFO: Record<
   super: {
     label: 'Super agent',
     fee: 0.12,
-    desc: 'Bisa membuka pintu klub elite di mana saja, tapi kadang memaksamu pindah demi komisi.',
+    desc: 'Bisa membuka pintu klub elite di mana saja, negosiasi paling kuat.',
     wage: 1.15,
     chance: 0.2,
     reach: 22,
@@ -54,13 +55,6 @@ export function agentAvailable(tier: AgentTier, p: Player): boolean {
   if (tier === 'lokal') return true;
   if (tier === 'regional') return p.reputation.home >= 30 || p.ca >= 100;
   return p.reputation.world >= 25 || p.ca >= 140;
-}
-
-export function hireAgent(career: Career, p: Player, tier: AgentTier, seed: string): Career {
-  const rng = new Rng(`agent:${seed}:${tier}:${career.week}`);
-  const country = tier === 'lokal' ? p.nationalityId : rng.pick(['ENG', 'ESP', 'ITA', 'POR', 'NED', p.nationalityId]);
-  const name = fullName(generateName(rng, country));
-  return { ...career, agent: { tier, name, fee: AGENT_INFO[tier].fee, since: career.currentDate } };
 }
 
 /** Setelah tanda tangan kontrak, klub lain menunggu sekitar 5 bulan sebelum menawar */
@@ -175,6 +169,20 @@ export function startSpell(career: Career, spell: ClubSpell) {
   career.history.push(spell);
 }
 
+const eur = (v: number) => `€${Math.round(v).toLocaleString('id-ID')}`;
+
+/** Tahun "musim kontrak" sebuah tanggal: kenaikan gaji tahunan jatuh tiap 1 Juli */
+export const contractYearOf = (date: string) => (date.slice(5) >= '07-01' ? yearOf(date) : yearOf(date) - 1);
+
+/** Bonus loyalitas cair (kontrak dijalani sampai habis atau diperpanjang di klub yang sama) */
+function payLoyalty(career: Career, p: Player, clubName: string) {
+  const v = p.contract?.loyalty;
+  if (!v) return;
+  const net = Math.round(v * (1 - (career.agent?.fee ?? 0)));
+  career.money += net;
+  infoMessage(career, 'loyalty', clubName, 'Bonus loyalitas cair', `${clubName} membayar bonus loyalitas ${eur(net)} (setelah potongan agent) karena kamu menjalani kontrakmu sampai akhir.`);
+}
+
 /**
  * Urusan kontrak mingguan (dipanggil setelah tanggal maju): pinjaman selesai,
  * kontrak habis, tawaran perpanjangan, tawaran klub lain, pinjaman, janji menit.
@@ -197,9 +205,26 @@ export function contractWeek(world: World, career: Career, p: Player, rng: Rng) 
     infoMessage(career, 'loan-end', parent.name, 'Kembali dari pinjaman', `Masa pinjamanmu selesai. Kamu kembali ke ${parent.name}.`);
   }
 
+  // Kenaikan gaji tahunan dari klausul kontrak
+  if (p.contract?.raise && !career.loan && p.contract.expires > date) {
+    const cy = contractYearOf(date);
+    if ((p.contract.raised ?? cy) < cy) {
+      const before = p.contract.wagePerWeek;
+      p.contract = { ...p.contract, wagePerWeek: Math.round((before * (1 + p.contract.raise)) / 10) * 10, raised: cy };
+      infoMessage(
+        career,
+        'raise',
+        clubOf(p.contract.clubId).name,
+        'Gaji naik sesuai kontrak',
+        `Musim baru, klausul kenaikan gaji berlaku: gajimu naik dari ${eur(before)} jadi ${eur(p.contract.wagePerWeek)} per minggu.`,
+      );
+    }
+  }
+
   // Kontrak habis: jadi pemain bebas
   if (p.contract && !career.loan && p.contract.expires <= date) {
     const club = clubOf(p.contract.clubId);
+    if (!(p.isYouth && age < 19)) payLoyalty(career, p, club.name);
     if (p.isYouth && age < 19) {
       // kontrak akademi diperpanjang diam-diam sampai umur 19
       p.contract.expires = `${yearOf(date) + 1}-06-30`;
@@ -267,7 +292,7 @@ export function contractWeek(world: World, career: Career, p: Player, rng: Rng) 
       (form >= 7.3 ? 10 : form >= 7 ? 5 : form <= 6.2 ? -5 : 0);
     // pemain yang jauh lebih bagus dari rekan setimnya lebih cepat dilirik klub lain
     const outgrown = club ? clamp((p.ca - (clubStrengths(world).get(club.id)?.senior ?? p.ca) - 5) / 40, 0, 0.25) : 0;
-    let chance = 0.15 + outgrown + (agent?.chance ?? 0) + (career.listed ? 0.2 : 0) + (!p.contract ? 0.25 : 0);
+    let chance = 0.15 + outgrown + (agent?.chance ?? 0) + (career.listed ? 0.2 : 0) + (!p.contract ? 0.25 : 0) + leakBoost(career);
     if (career.injury) chance *= 0.3;
     // bursa Januari: klub jarang belanja di tengah musim
     if (date.slice(5, 7) === '01') chance *= 0.4;
@@ -275,6 +300,8 @@ export function contractWeek(world: World, career: Career, p: Player, rng: Rng) 
     // klub tidak melepas pemain yang baru tanda tangan kontrak (sekitar 5 bulan),
     // kecuali pemainnya sendiri minta dijual
     const settled = !!career.signed && career.signed > addDays(date, -SETTLE_DAYS) && !career.listed;
+    // klausul pelepasan: klub besar bisa langsung membayarnya, bahkan saat kamu baru tanda tangan
+    const clause = !career.loan ? p.contract?.releaseClause : undefined;
 
     // pinjaman yang diminta
     if (career.wantsLoan && p.contract && club && rng.chance(0.5)) {
@@ -318,13 +345,56 @@ export function contractWeek(world: World, career: Career, p: Player, rng: Rng) 
         const pick = rng.weighted(candidates);
         const type = p.contract ? 'transfer' : 'bebas';
         const o = makeOffer(world, career, p, pick, type, roleAt(world, pick.id, p, date), rng);
+        const viaClause = type === 'transfer' && !!club && clause !== undefined && pick.reputation >= club.reputation - 5;
+        // pemain inti tanpa klausul pelepasan: klub bisa menolak menjualmu
+        const refuse =
+          type === 'transfer' &&
+          !!club &&
+          !viaClause &&
+          !career.listed &&
+          p.contract?.role === 'Inti' &&
+          rng.chance(pick.reputation > club.reputation + 15 ? 0.2 : 0.45);
+        if (refuse) {
+          bidRefused(world, career, p, club, pick);
+        } else if (viaClause) {
+          o.fee = clause!;
+          o.viaClause = true;
+          career.offers.push(o);
+          infoMessage(
+            career,
+            'offer',
+            pick.name,
+            `${pick.name} membayar klausul pelepasanmu`,
+            `${pick.name} (${COUNTRY_BY_ID[pick.countryId].name}) siap membayar klausul pelepasanmu (${eur(clause!)}). ${club!.name} tidak bisa menolak: keputusan ada di tanganmu. Lihat di panel Kontrak & transfer.`,
+          );
+        } else {
+          career.offers.push(o);
+          infoMessage(
+            career,
+            'offer',
+            pick.name,
+            `Tawaran dari ${pick.name}`,
+            `${pick.name} (${COUNTRY_BY_ID[pick.countryId].name}) ingin mengontrakmu${type === 'transfer' ? ' dan sudah sepakat soal biaya transfer dengan klubmu' : ''}. Lihat detail dan bandingkan di panel Kontrak & transfer.`,
+          );
+        }
+      }
+    } else if (settled && clause !== undefined && club && rng.chance(0.06)) {
+      // klub yang jauh lebih besar menebus klausul pelepasan walau kamu baru tanda tangan
+      const big = world.clubs.filter(
+        (c) => c.id !== club.id && c.reputation >= club.reputation + 10 && c.reputation <= visibility + 40 && roleAt(world, c.id, p, date) !== 'Pelapis' && !career.offers.some((o) => o.clubId === c.id),
+      );
+      if (big.length) {
+        const pick = rng.weighted(big.map((c) => [c, 1 + c.reputation / 20] as const));
+        const o = makeOffer(world, career, p, pick, 'transfer', roleAt(world, pick.id, p, date), rng);
+        o.fee = clause;
+        o.viaClause = true;
         career.offers.push(o);
         infoMessage(
           career,
           'offer',
           pick.name,
-          `Tawaran dari ${pick.name}`,
-          `${pick.name} (${COUNTRY_BY_ID[pick.countryId].name}) ingin mengontrakmu${type === 'transfer' ? ' dan sudah sepakat soal biaya transfer dengan klubmu' : ''}. Lihat detail dan bandingkan di panel Kontrak & transfer.`,
+          `${pick.name} membayar klausul pelepasanmu`,
+          `Belum lama kamu tanda tangan, tapi ${pick.name} langsung menebus klausul pelepasanmu (${eur(clause)}). ${club.name} tidak bisa menolak. Lihat di panel Kontrak & transfer.`,
         );
       }
     }
@@ -368,6 +438,29 @@ export function contractWeek(world: World, career: Career, p: Player, rng: Rng) 
   }
 }
 
+/** Klubmu menolak tawaran klub lain untukmu: berita + pesan dengan pilihan */
+function bidRefused(world: World, career: Career, p: Player, club: Club, bidder: Club) {
+  const rng = new Rng(`refused:${career.characterSeed}:${career.week}`);
+  const nick = nickOf(p);
+  addNews(career, {
+    kind: 'transfer',
+    me: true,
+    tone: 0,
+    source: paper(rng),
+    title: `${club.name} tolak tawaran ${bidder.name} untuk ${nick}`,
+    body: `${bidder.name} mengajukan tawaran untuk ${nick}, tapi ${club.name} menolak mentah-mentah. "Dia bagian penting dari rencana kami," kata manajemen klub.`,
+    fans: comments(rng, 3, [['refused', 0, club]], { nick }, hypeOf(career, p)),
+  });
+  const ctx = { world, career, player: p, club, rng } as EventCtx;
+  career.cooldowns.bid_refused = career.week;
+  career.inbox.unshift({
+    id: `w${career.week}-bid_refused`,
+    date: career.currentDate,
+    ...TRANSFER_EVENTS.bid_refused.create(ctx),
+    data: { clubId: bidder.id, bidder: bidder.name },
+  });
+}
+
 /** Terima tawaran: pindah klub, pinjaman, atau perpanjangan */
 export function acceptOffer(world: World, prev: Career, offerId: string): { world: World; career: Career } {
   const career: Career = structuredClone(prev);
@@ -389,7 +482,21 @@ export function acceptOffer(world: World, prev: Career, offerId: string): { worl
   } else {
     const expires = `${yearOf(date) + offer.years}-06-30`;
     const isNew = offer.type !== 'perpanjangan';
-    p.contract = { clubId: club.id, wagePerWeek: offer.wage, expires, role: offer.role, ...(offer.bonus ? { bonus: offer.bonus } : {}) };
+    const oldWage = p.contract?.wagePerWeek ?? 0;
+    // perpanjangan: kontrak lama dianggap selesai, bonus loyalitasnya cair
+    if (!isNew) payLoyalty(career, p, club.name);
+    const cl = offer.clauses ?? {};
+    p.contract = {
+      clubId: club.id,
+      wagePerWeek: offer.wage,
+      expires,
+      role: offer.role,
+      ...(offer.bonus ? { bonus: offer.bonus } : {}),
+      ...(cl.release ? { releaseClause: cl.release } : {}),
+      ...(cl.raise ? { raise: cl.raise, raised: contractYearOf(date) } : {}),
+      ...(cl.loyalty ? { loyalty: cl.loyalty } : {}),
+    };
+    agentDealDone(career, isNew, offer.wage, oldWage);
     p.isYouth = false;
     career.money += net(offer.signOn);
     if (isNew) {
@@ -399,12 +506,12 @@ export function acceptOffer(world: World, prev: Career, offerId: string): { worl
         'joined',
         club.name,
         `Resmi bergabung dengan ${club.name}`,
-        `Kamu menandatangani kontrak ${offer.years} tahun dengan ${club.name}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu, janji peran: ${offer.role}.${offer.signOn ? ` Bonus tanda tangan €${net(offer.signOn).toLocaleString('id-ID')} sudah masuk (setelah potongan agent).` : ''}`,
+        `Kamu menandatangani kontrak ${offer.years} tahun dengan ${club.name}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu, janji peran: ${offer.role}.${offer.signOn ? ` Bonus tanda tangan €${net(offer.signOn).toLocaleString('id-ID')} sudah masuk (setelah potongan agent).` : ''}${clauseText(offer)}${offer.viaClause ? ` ${club.name} menebus klausul pelepasanmu sebesar ${eur(offer.fee)}.` : ''}`,
       );
       career.joined = date;
       p.reputation.home = clamp(p.reputation.home + 2, 1, 100);
     } else {
-      infoMessage(career, 'renewed', club.name, 'Kontrak diperpanjang', `Kontrak barumu dengan ${club.name} berlaku sampai ${expires}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu.`);
+      infoMessage(career, 'renewed', club.name, 'Kontrak diperpanjang', `Kontrak barumu dengan ${club.name} berlaku sampai ${expires}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu.${clauseText(offer)}`);
     }
   }
   career.teamLabel = club.name;
@@ -425,72 +532,65 @@ export function acceptOffer(world: World, prev: Career, offerId: string): { worl
   return { world: replacePlayer(world, p), career };
 }
 
+function clauseText(o: Offer): string {
+  const c = o.clauses;
+  if (!c) return '';
+  const parts = [
+    ...(c.release ? [`klausul pelepasan ${eur(c.release)}`] : []),
+    ...(c.raise ? [`gaji naik ${Math.round(c.raise * 100)}% tiap musim`] : []),
+    ...(c.loyalty ? [`bonus loyalitas ${eur(c.loyalty)} di akhir kontrak`] : []),
+  ];
+  return parts.length ? ` Klausul: ${parts.join(', ')}.` : '';
+}
+
 export function rejectOffer(prev: Career, offerId: string): Career {
   return { ...prev, offers: prev.offers.filter((o) => o.id !== offerId) };
 }
-
-export type Ask = 'gaji' | 'peran' | 'bonus';
-
-/** Satu kali negosiasi per tawaran: minta gaji lebih tinggi atau peran lebih besar */
-export function negotiate(world: World, prev: Career, offerId: string, ask: Ask): { career: Career; result: string } {
-  const career: Career = structuredClone(prev);
-  const o = career.offers.find((x) => x.id === offerId);
-  if (!o || o.negotiated) return { career: prev, result: '' };
-  o.negotiated = true;
-  const rng = new Rng(`nego:${career.characterSeed}:${offerId}:${ask}`);
-  const p = world.players.find((x) => x.id === career.playerId)!;
-  const club = world.clubs.find((c) => c.id === o.clubId)!;
-  const bonus = career.agent ? { lokal: 0.05, regional: 0.12, super: 0.2 }[career.agent.tier] : -0.05;
-  // makin bagus kamu dibanding klubnya, makin kuat posisi tawarmu
-  const leverage = clamp((p.ca - (club.reputation + 50)) / 60, -0.2, 0.25);
-  let result: string;
-  if (ask === 'gaji') {
-    const ok = rng.chance(clamp(0.45 + bonus + leverage, 0.1, 0.9));
-    if (ok) {
-      o.wage = Math.round((o.wage * 1.2) / 10) * 10;
-      o.signOn = Math.round(o.signOn * 1.2);
-      result = `${club.name} setuju menaikkan gaji jadi €${o.wage.toLocaleString('id-ID')} per minggu.`;
-    } else if (rng.chance(0.3)) {
-      career.offers = career.offers.filter((x) => x.id !== offerId);
-      result = `${club.name} tersinggung dan menarik tawarannya.`;
-    } else {
-      result = `${club.name} menolak menaikkan gaji. Tawaran awal masih berlaku.`;
-    }
-  } else if (ask === 'bonus') {
-    if (!o.bonus) return { career: prev, result: '' };
-    // bonus lebih mudah disetujui daripada gaji: klub hanya membayar kalau kamu berprestasi
-    const ok = rng.chance(clamp(0.6 + bonus + leverage, 0.2, 0.95));
-    if (ok) {
-      o.bonus = raiseBonus(o.bonus, 1.5);
-      result = `${club.name} setuju menaikkan semua bonus performa 50%.`;
-    } else if (rng.chance(0.15)) {
-      career.offers = career.offers.filter((x) => x.id !== offerId);
-      result = `${club.name} merasa tuntutanmu berlebihan dan menarik tawarannya.`;
-    } else {
-      result = `${club.name} menolak menaikkan bonus. Tawaran awal masih berlaku.`;
-    }
-  } else {
-    const next: SquadRole | null = o.role === 'Rotasi' ? 'Inti' : o.role === 'Pelapis' || o.role === 'Pemain muda' ? 'Rotasi' : null;
-    if (!next) return { career: prev, result: '' };
-    const ok = rng.chance(clamp(0.35 + bonus + leverage, 0.05, 0.85));
-    if (ok) {
-      o.role = next;
-      result = `${club.name} menjanjikan peran ${next} untukmu.`;
-    } else if (rng.chance(0.25)) {
-      career.offers = career.offers.filter((x) => x.id !== offerId);
-      result = `${club.name} tidak bisa menjanjikan itu dan menarik tawarannya.`;
-    } else {
-      result = `${club.name} tidak bisa menjanjikan peran lebih besar. Tawaran awal masih berlaku.`;
-    }
-  }
-  return { career, result };
-}
-
 
 // ---------------------------------------------------------------------------
 // Pesan dengan pilihan yang dipicu urusan kontrak
 
 export const TRANSFER_EVENTS: Record<string, EventDef> = {
+  bid_refused: {
+    id: 'bid_refused',
+    cooldown: 8,
+    weight: () => 0,
+    create: (c) => ({
+      from: c.club?.name ?? 'Klubmu',
+      title: 'Klubmu menolak tawaran untukmu',
+      body: `Ada klub yang menawar untukmu, tapi ${c.club?.name ?? 'klubmu'} menolak menjual. Kamu pemain inti dan kontrakmu tidak punya klausul pelepasan. Apa sikapmu?`,
+      eventId: 'bid_refused',
+      choices: [
+        { label: 'Terima keputusan klub', hint: 'Manajer dan fans senang' },
+        { label: 'Desak klub untuk menjual', hint: 'Bisa berhasil, bisa merusak hubungan' },
+        { label: 'Minta dimasukkan daftar jual', hint: 'Tawaran berikutnya tidak akan ditolak, fans kecewa' },
+      ],
+    }),
+    resolve: (c, choice, msg) => {
+      const bidder = c.world.clubs.find((k) => k.id === msg.data?.clubId);
+      if (choice === 0) {
+        addManager(c.career, 4);
+        addFans(c.career, c.club?.id, 4);
+        c.career.stress = clamp(c.career.stress + 2, 0, 100);
+        return 'Kamu menerima keputusan klub. Manajer menghargai sikapmu, dan fans makin sayang.';
+      }
+      if (choice === 1) {
+        if (bidder && c.rng.chance(0.45) && transferWindow(c.career.currentDate).open) {
+          addManager(c.career, -6);
+          const o = makeOffer(c.world, c.career, c.player, bidder, 'transfer', roleAt(c.world, bidder.id, c.player, c.career.currentDate), c.rng);
+          c.career.offers = [...c.career.offers.filter((x) => x.clubId !== bidder.id), o];
+          return `Klub akhirnya mengalah. Tawaran ${bidder.name} sekarang ada di panel Kontrak & transfer.`;
+        }
+        addManager(c.career, -10);
+        c.career.stress = clamp(c.career.stress + 5, 0, 100);
+        return 'Klub tetap menolak, dan manajer tidak suka kamu memaksa.';
+      }
+      c.career.listed = true;
+      addManager(c.career, -5);
+      addFans(c.career, c.club?.id, -6);
+      return 'Kamu masuk daftar jual. Fans kecewa, tapi tawaran berikutnya tidak akan ditahan klub.';
+    },
+  },
   loan_suggest: {
     id: 'loan_suggest',
     cooldown: 16,
