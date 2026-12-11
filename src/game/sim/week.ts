@@ -32,6 +32,7 @@ import { targetsWeek } from './targets';
 import { dressingWeek } from './dressing';
 import { logMoves, marketNews } from './market';
 import { nemesisWeek } from './nemesis';
+import { mindWeek } from './mind';
 import {
   markTrend,
   ratingMultiplier,
@@ -492,6 +493,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   // Bursa transfer dunia & rival seumur hidup
   marketNews({ world: w, career, player, notes });
   nemesisWeek({ world: w, career, player, games: games.map((g) => g.rec), seasons: seasonsAfterGames, finished: week.finished, notes });
+  // Kondisi mental: kepercayaan diri & cerita kepribadian
+  mindWeek({ world: w, career, player, notes });
   w = withPlayer(w, player);
 
   // 8. Event inbox
