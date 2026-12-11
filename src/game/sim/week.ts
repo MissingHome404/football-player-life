@@ -45,6 +45,7 @@ import { legendWeek } from './legend';
 import { familyWeek } from './family';
 import { rehabWeek } from './rehab';
 import { friendsWeek } from './friends';
+import { deadlineWeekly } from './deadline';
 import { wealthWeek } from './wealth';
 import {
   markTrend,
@@ -515,6 +516,7 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   dressingWeek({ world: w, career, player, notes });
   // Bursa transfer dunia & rival seumur hidup
   marketNews({ world: w, career, player, notes });
+  deadlineWeekly({ world: w, career, player, notes });
   // Manajer klub papan bawah dipecat di tengah musim
   w = livingWeek({ world: w, career, player, notes });
   nemesisWeek({ world: w, career, player, games: games.map((g) => g.rec), seasons: seasonsAfterGames, finished: week.finished, notes });

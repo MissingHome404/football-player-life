@@ -317,6 +317,7 @@ function OfferCard({ offer: o, onNote }: { offer: Offer; onNote: (s: string) => 
           </div>
         </div>
         <span className="pill">{o.viaClause ? 'Klausul pelepasan' : TYPE_LABEL[o.type]}</span>
+        {o.late && <span className="pill warn-pill">⏰ Menit terakhir: hangus {o.expires.slice(8)}/{o.expires.slice(5, 7)}</span>}
       </header>
 
       <dl className="offer-grid">
