@@ -499,6 +499,10 @@ export interface Career {
   fragile?: { weeks: number; factor: number; part: InjuryPart; /** v0.69 cedera berat tanpa operasi: bisa gagal pulih */ cons?: boolean };
   /** v0.69 trauma setelah cedera panjang: ragu dalam duel, hilang setelah beberapa laga */
   fear?: { level: number; left: number; part: InjuryPart; since: string; psych?: boolean };
+  /** v0.71 minggu terakhir bursa transfer: berapa tawaran, dan apakah kamu pindah */
+  deadline?: { until: string; offers: number; moved: boolean };
+  /** v0.71 mencium logo klub saat presentasi */
+  badgeKiss?: { clubId: string; date: string };
   /** v0.70 duet dengan sahabat dan kejadian persahabatan yang sudah terjadi */
   friends?: { duos: Record<string, { name: string; apps: number; links: number }>; seen: string[] };
   /** sisa laga skorsing: klub (liga/U19/amatir) dan timnas */
@@ -896,6 +900,8 @@ export interface Offer {
   clauses?: OfferClauses;
   /** klausul pelepasan klub lama yang dibayar klub ini */
   viaClause?: boolean;
+  /** v0.71 tawaran panik di hari terakhir bursa transfer */
+  late?: boolean;
 }
 
 export interface Loan {

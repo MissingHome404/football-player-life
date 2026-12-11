@@ -17,6 +17,7 @@ import { clubStrengths, replacePlayer, seasonEnd, squadOf } from './season';
 import { addFans, addManager, syncClub } from './relations';
 import { addNews, comments, hypeOf, nickOf, paper } from './news';
 import { agentDealDone, leakBoost } from './agent';
+import { badgeKissBetrayal, medicalCheck, unveil } from './deadline';
 
 export const AGENT_INFO: Record<
   AgentTier,
@@ -482,6 +483,20 @@ export function acceptOffer(world: World, prev: Career, offerId: string): { worl
   } else {
     const expires = `${yearOf(date) + offer.years}-06-30`;
     const isNew = offer.type !== 'perpanjangan';
+    // v0.71 tes medis sebelum pindah klub
+    let medical = '';
+    if (isNew) {
+      const res = medicalCheck(career, p, new Rng(`medical:${career.characterSeed}:${date}:${club.id}`));
+      if (res === 'fail') {
+        career.offers = career.offers.filter((o) => o.id !== offerId);
+        infoMessage(career, 'medical', club.name, `Transfer ke ${club.name} batal`, `Tim medis ${club.name} menemukan masalah pada hasil pemeriksaanmu${career.injury ? ` (${career.injury.name.toLowerCase()})` : ' (riwayat cedera berat)'}. Mereka membatalkan transfer di menit terakhir.`);
+        return { world, career };
+      }
+      if (res === 'renego') {
+        offer.wage = Math.max(10, Math.round((offer.wage * 0.9) / 10) * 10);
+        medical = ` Tes medis memakan waktu lebih lama karena riwayat cederamu, dan ${club.name} menurunkan gajimu 10% sebagai jaminan.`;
+      } else medical = ' Tes medis lulus tanpa masalah.';
+    }
     const oldWage = p.contract?.wagePerWeek ?? 0;
     // perpanjangan: kontrak lama dianggap selesai, bonus loyalitasnya cair
     if (!isNew) payLoyalty(career, p, club.name);
@@ -506,10 +521,12 @@ export function acceptOffer(world: World, prev: Career, offerId: string): { worl
         'joined',
         club.name,
         `Resmi bergabung dengan ${club.name}`,
-        `Kamu menandatangani kontrak ${offer.years} tahun dengan ${club.name}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu, janji peran: ${offer.role}.${offer.signOn ? ` Bonus tanda tangan €${net(offer.signOn).toLocaleString('id-ID')} sudah masuk (setelah potongan agent).` : ''}${clauseText(offer)}${offer.viaClause ? ` ${club.name} menebus klausul pelepasanmu sebesar ${eur(offer.fee)}.` : ''}`,
+        `${medical.trim()} Kamu menandatangani kontrak ${offer.years} tahun dengan ${club.name}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu, janji peran: ${offer.role}.${offer.signOn ? ` Bonus tanda tangan €${net(offer.signOn).toLocaleString('id-ID')} sudah masuk (setelah potongan agent).` : ''}${clauseText(offer)}${offer.viaClause ? ` ${club.name} menebus klausul pelepasanmu sebesar ${eur(offer.fee)}.` : ''}`,
       );
       career.joined = date;
       p.reputation.home = clamp(p.reputation.home + 2, 1, 100);
+      if (career.deadline) career.deadline.moved = true;
+      unveil(world, career, p, club, offer.fee);
     } else {
       infoMessage(career, 'renewed', club.name, 'Kontrak diperpanjang', `Kontrak barumu dengan ${club.name} berlaku sampai ${expires}, gaji €${offer.wage.toLocaleString('id-ID')} per minggu.${clauseText(offer)}`);
     }
@@ -527,6 +544,11 @@ export function acceptOffer(world: World, prev: Career, offerId: string): { worl
     addManager(career, 4);
   } else if (oldClub) {
     addFans(career, oldClub, prev.listed ? -4 : -12);
+    // v0.71 mencium logo lalu pergi kurang dari setahun kemudian
+    if (badgeKissBetrayal(career, oldClub)) {
+      const old = world.clubs.find((c) => c.id === oldClub);
+      if (old) infoMessage(career, 'badge', `Fans ${old.name}`, 'Fans lama merasa dikhianati', `Belum setahun sejak kamu mencium logo ${old.name} di depan fans, dan sekarang kamu pergi. Spanduk bertuliskan "Logo itu bukan mainan" muncul di tribun.`);
+    }
   }
   syncClub(world, career, p, new Rng(`join:${career.characterSeed}:${date}`));
   return { world: replacePlayer(world, p), career };
