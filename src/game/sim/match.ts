@@ -211,6 +211,19 @@ export function engineGame(o: {
     applyFear(user.a, career);
     for (const k of ['pace', 'acc', 'sta'] as const) user.a[k] *= fit;
   }
+  // v0.70 chemistry: sahabat (relasi 40+) ikut starting XI -> saling membaca pergerakan
+  const friend = user
+    ? career.rel.mates
+        .filter((m) => m.tag === 'sahabat' && m.value >= 40 && m.clubId === career.rel.clubId && xiOurs.xi.some((e) => e.id === m.playerId))
+        .sort((a, b) => b.value - a.value)[0]
+    : undefined;
+  const friendEP = friend ? xiOurs.xi.find((e) => e.id === friend.playerId) : undefined;
+  if (user && friend && friendEP) {
+    const b = friend.value >= 70 ? 1.5 : 1;
+    user.a.tea = clamp(user.a.tea + b, 1, 20);
+    user.a.dec = clamp(user.a.dec + b / 2, 1, 20);
+    friendEP.a.tea = clamp(friendEP.a.tea + b, 1, 20);
+  }
   const ourTeam: ETeam = {
     id: o.ours.id,
     name: o.ours.name,
@@ -290,7 +303,16 @@ export function engineGame(o: {
         ...(st.injured ? { injured: true } : {}),
       }
     : { minutes: 0, goals: 0, assists: 0 };
+  const duo =
+    user && friend && friendEP && minutes > 0
+      ? {
+          id: friend.playerId,
+          name: friend.name,
+          links: r.events.filter((e) => e.kind === 'goal' && e.side === us && !e.og && ((e.name === user.name && e.assist === friendEP.name) || (e.name === friendEP.name && e.assist === user.name))).length,
+        }
+      : undefined;
   const extra: Partial<MatchRecord> = {
+    ...(duo ? { duo } : {}),
     scorers: r.events.filter((e) => e.kind === 'goal').map((e) => [e.min, e.side === us ? 0 : 1, e.og ? `${e.name ?? ''} (bd)` : (e.name ?? '')] as [number, 0 | 1, string]),
     shots: [r.shots[us], r.shots[1 - us]],
     possession: [r.possession[us], r.possession[1 - us]],
