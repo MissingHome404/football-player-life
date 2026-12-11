@@ -34,6 +34,7 @@ import { logMoves, marketNews } from './market';
 import { nemesisWeek } from './nemesis';
 import { mindWeek } from './mind';
 import { agentWeek } from './agent';
+import { conditionWeek, noteMonthAttrs, reportWeek } from './condition';
 import {
   markTrend,
   ratingMultiplier,
@@ -253,6 +254,7 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   learnPositionWeek(career, player, notes);
   weakFootWeek(career, player, notes);
   recordTraining(career, player, tRating, training.changes);
+  noteMonthAttrs(career, training.changes);
   trainingReaction(career, club ? `Manajer ${club.name}` : 'Pelatih', notes);
   // memahami taktik pelatih lewat latihan bersama tim
   understandWeek(career, player, club, notes);
@@ -324,6 +326,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   socialWeek(career, player, games.map((g) => g.rec), rng.fork('social'), notes);
   career.matches.sort((a, b) => b.date.localeCompare(a.date));
   career.matches.length = Math.min(career.matches.length, 30);
+  // Ketajaman laga & beban jadwal
+  conditionWeek({ world: w, career, player, games: games.map((g) => g.rec), notes });
   if (match) {
     if (match.minutes > 0) {
       const good = (match.rating ?? 0) >= 7.5;
@@ -498,6 +502,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   mindWeek({ world: w, career, player, notes });
   // Agent: desakan pindah, bocoran rumor, perlindungan media, agent lain menawarkan diri
   agentWeek({ world: w, career, player, notes, ctx: makeCtx(w, career, player, new Rng(`${career.characterSeed}:agentctx:${career.week}`)) });
+  // Laporan bulanan pelatih
+  reportWeek({ world: w, career, player, notes });
   w = withPlayer(w, player);
 
   // 8. Event inbox

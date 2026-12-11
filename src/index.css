@@ -391,6 +391,17 @@ input { font: inherit; }
 .tr-tier > button { grid-column: 2; grid-row: 1 / span 3; }
 .tr-tier.locked > b { color: var(--muted); }
 .tr-tier .warn { margin: 0; }
+/* v0.61 laporan pelatih */
+.cr-nav { display: flex; gap: 4px; }
+.cr-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cr-grade { font-size: 30px; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid currentColor; border-radius: 10px; flex: none; }
+.cr-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 10px; }
+.cr-grid dt { color: var(--muted); }
+.cr-grid dd { margin: 0; }
+.cr-block { margin-bottom: 10px; }
+.cr-block .bonus-list { margin-top: 4px; }
+.cr-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cr-advice { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 /* v0.60 agent & negosiasi */
 .agent-now { flex: 1; min-width: 0; max-width: 560px; }
 .agent-now .pill, .agent-card .pill { margin-left: 2px; }

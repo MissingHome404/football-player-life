@@ -3,6 +3,7 @@
 // di antaranya (2028, 2032, ...). Laga timnasmu saat kamu dipanggil dimainkan match engine 2D,
 // laga negara lain disimulasikan cepat dari kekuatan skuadnya.
 
+import { conditionSelection } from './condition';
 import { nationTactic } from './tactics';
 import { natKey } from './understanding';
 import type {
@@ -358,6 +359,7 @@ function natStatus(rng: Rng, p: Player, squad: Player[], career: Career): MatchS
   const g = groupOf(p.mainPosition);
   let mine = natScore(p, career) + rng.normal(0, 5);
   if (career.fitness < 55) mine -= (55 - career.fitness) / 2;
+  mine += conditionSelection(career);
   const starters = { GK: 1, DEF: 4, MID: 3, ATT: 3 }[g];
   const rank = squad.filter((q) => groupOf(q.mainPosition) === g && q.ca + rng.normal(0, 5) > mine).length;
   return rank < starters ? 'Inti' : 'Cadangan';
