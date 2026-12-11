@@ -969,3 +969,8 @@ input { font: inherit; }
 .rehab .bar { height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
 .rehab .bar span { display: block; height: 100%; background: var(--accent); }
 .rehab-map { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+/* v0.70 duet sahabat */
+.duo-list { gap: 4px; }
+.duo-row { padding: 2px 0; }
+.dr-mate { margin-left: 4px; font-size: 13px; }

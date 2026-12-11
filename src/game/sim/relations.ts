@@ -47,8 +47,8 @@ export const mateAtClub = (career: Career, tag: MateTag) =>
 export function setMate(career: Career, q: Player, tag: MateTag, value: number) {
   career.rel.mates = career.rel.mates.filter((m) => m.playerId !== q.id && !(m.tag === tag && tag !== 'sahabat'));
   career.rel.mates.push({ playerId: q.id, name: fullName(q), tag, value, clubId: q.contract?.clubId });
-  // simpan paling banyak 6 orang, yang terbaru di belakang
-  if (career.rel.mates.length > 6) career.rel.mates = career.rel.mates.slice(-6);
+  // simpan paling banyak 8 orang, yang terbaru di belakang
+  if (career.rel.mates.length > 8) career.rel.mates = career.rel.mates.slice(-8);
 }
 
 /** Minta dijual: manajer dan fans tidak senang */

@@ -15,6 +15,7 @@ import { startSpell } from './transfer';
 import { setMate } from './relations';
 import { injuryPlanEvent, injurySurgeryEvent } from './injury';
 import { REHAB_EVENTS } from './rehab';
+import { FRIEND_EVENTS } from './friends';
 import { controversyEvent, sponsorOfferEvent } from './social';
 import { STORY_EVENTS } from './stories';
 import { DRESSING_EVENTS } from './dressing';
@@ -476,6 +477,7 @@ export const EVENTS: EventDef[] = [
   injuryPlanEvent,
   injurySurgeryEvent,
   ...REHAB_EVENTS,
+  ...FRIEND_EVENTS,
   // media sosial (dibuat oleh social.ts)
   controversyEvent,
   sponsorOfferEvent,

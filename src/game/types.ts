@@ -409,6 +409,8 @@ export interface MatchRecord {
   motm?: boolean;
   /** dari match engine: [menit, 0 = tim kita / 1 = lawan, nama pencetak] */
   scorers?: [number, 0 | 1, string][];
+  /** v0.70 main bersama sahabat (relasi 40+) di starting XI: gol hasil kombinasi kalian */
+  duo?: { id: string; name: string; links: number };
   shots?: [number, number];
   possession?: [number, number];
   /** laga timnas: babak/kompetisi, mis. "Kualifikasi Piala Asia 2028" atau "Piala Dunia 2030 · Grup B" */
@@ -497,6 +499,8 @@ export interface Career {
   fragile?: { weeks: number; factor: number; part: InjuryPart; /** v0.69 cedera berat tanpa operasi: bisa gagal pulih */ cons?: boolean };
   /** v0.69 trauma setelah cedera panjang: ragu dalam duel, hilang setelah beberapa laga */
   fear?: { level: number; left: number; part: InjuryPart; since: string; psych?: boolean };
+  /** v0.70 duet dengan sahabat dan kejadian persahabatan yang sudah terjadi */
+  friends?: { duos: Record<string, { name: string; apps: number; links: number }>; seen: string[] };
   /** sisa laga skorsing: klub (liga/U19/amatir) dan timnas */
   ban?: { club: number; nat: number };
   plan: WeekPlan;
@@ -945,6 +949,7 @@ export type MomentKind =
   | 'tour'
   | 'legend'
   | 'family'
+  | 'friend'
   | 'natCaptain'
   | 'intlRetire'
   | 'retire';

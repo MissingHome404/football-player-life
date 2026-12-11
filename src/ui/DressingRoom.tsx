@@ -7,6 +7,10 @@ import { ageOn } from '../game/gen/player';
 import { relLabel } from '../game/sim/relations';
 import { TIER_ICON, hierarchy, myArmband, talkOptions, type TalkTopic } from '../game/sim/dressing';
 
+/** v0.70 tanda rekan dekat di daftar ruang ganti */
+const MATE_ICON: Record<string, string> = { sahabat: '🤝', mentor: '🎓', rival: '⚔️' };
+const MATE_TITLE: Record<string, string> = { sahabat: 'Sahabatmu', mentor: 'Mentormu', rival: 'Rival posisimu' };
+
 const fmtDate = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** Obrolan empat mata dengan manajer: topik, janji yang berjalan, dan jawaban terakhir */
@@ -127,7 +131,14 @@ export function DressingRoomPanel() {
               <button className="link dr-name" onClick={() => go({ kind: 'player', playerId: x.player.id })}>
                 {x.player.id === p.id ? 'Kamu' : fullName(x.player)}
               </button>
-              <span>{x.armband && <span className="pill armband">{x.armband === 'C' ? 'C' : 'WK'}</span>}</span>
+              <span>
+                {x.armband && <span className="pill armband">{x.armband === 'C' ? 'C' : 'WK'}</span>}
+                {MATE_ICON[career.rel.mates.find((m) => m.playerId === x.player.id && m.clubId === career.rel.clubId)?.tag ?? ''] && (
+                  <span className="dr-mate" title={MATE_TITLE[career.rel.mates.find((m) => m.playerId === x.player.id)!.tag]}>
+                    {MATE_ICON[career.rel.mates.find((m) => m.playerId === x.player.id)!.tag]}
+                  </span>
+                )}
+              </span>
               <span className="muted small">
                 {x.player.mainPosition} · {ageOn(x.player.birthDate, career.currentDate)} th · {x.tier}
               </span>
