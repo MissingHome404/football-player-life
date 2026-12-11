@@ -2,6 +2,7 @@
 // media, dan pasangan. Nilainya -100 sampai 100, diubah lewat performa, kebiasaan,
 // dan pilihan di inbox. Manajer bisa dipecat, jadi relasi harus dibangun ulang.
 
+import { logWorld } from './living';
 import type { Career, Club, MatchRecord, MateTag, Player, Relations, Staff, World } from '../types';
 import type { EventCtx, EventDef } from './events';
 import { Rng, clamp } from '../rng';
@@ -145,11 +146,14 @@ function sackManager(world: World, career: Career, club: Club, rng: Rng): World 
     title: 'Manajer dipecat',
     body: `${old ? fullName(old) : 'Manajer'} dipecat setelah hasil buruk. ${fullName(fresh)} ditunjuk sebagai manajer baru. Semua pemain harus membuktikan diri lagi, termasuk kamu.`,
   });
-  return {
-    ...world,
-    staff: [...world.staff.map((s) => (s.id === club.managerId ? { ...s, clubId: null } : s)), fresh],
-    clubs: world.clubs.map((c) => (c.id === club.id ? { ...c, managerId: fresh.id, playingStyle: fresh.preferredStyle } : c)),
-  };
+  return logWorld(
+    {
+      ...world,
+      staff: [...world.staff.map((s) => (s.id === club.managerId ? { ...s, clubId: null } : s)), fresh],
+      clubs: world.clubs.map((c) => (c.id === club.id ? { ...c, managerId: fresh.id, playingStyle: fresh.preferredStyle, managerSince: career.currentDate } : c)),
+    },
+    { date: career.currentDate, kind: 'sack', text: `${club.name} memecat ${old ? fullName(old) : 'manajernya'}. ${fullName(fresh)} jadi manajer baru.`, clubId: club.id },
+  );
 }
 
 // --- simulasi mingguan ----------------------------------------------------------

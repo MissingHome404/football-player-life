@@ -55,6 +55,8 @@ export interface Club {
   fanBase: number; // perkiraan jumlah fans
   playingStyle: PlayingStyle;
   managerId: string;
+  /** v0.62 tanggal manajer sekarang mulai (save lama: tidak ada) */
+  managerSince?: string;
 }
 
 export type PlayingStyle =
@@ -179,9 +181,19 @@ export interface World {
   originalNames?: Record<string, string>;
   /** v0.58 bursa transfer dunia: perpindahan pemain AI (terbaru di depan) */
   transfers?: WorldTransfer[];
+  /** v0.62 kabar dunia: pergantian manajer, klub diambil alih, krisis, legenda pensiun */
+  history?: WorldEvent[];
 }
 
 /** v0.58 satu perpindahan pemain AI antarklub */
+/** v0.62 kejadian di dunia game */
+export interface WorldEvent {
+  date: string;
+  kind: 'sack' | 'poach' | 'takeover' | 'crisis' | 'retire';
+  text: string;
+  clubId?: string;
+}
+
 export interface WorldTransfer {
   date: string;
   playerId: string;

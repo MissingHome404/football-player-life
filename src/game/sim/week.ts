@@ -35,6 +35,7 @@ import { nemesisWeek } from './nemesis';
 import { mindWeek } from './mind';
 import { agentWeek } from './agent';
 import { conditionWeek, noteMonthAttrs, reportWeek } from './condition';
+import { livingWeek, seasonTurnover } from './living';
 import {
   markTrend,
   ratingMultiplier,
@@ -425,8 +426,11 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   if (week.finished.length) {
     const finished = w.seasons;
     const r = rolloverLeagues(w, week.finished, career.currentDate, new Rng(`${world.seed}:rollover:${career.currentDate}`));
+    const pre = w;
     // bursa transfer dunia: catat pemain AI yang pindah klub
     w = logMoves(w, r.world, career.currentDate);
+    // dunia yang hidup: legenda pensiun, manajer dibajak, klub diambil alih / krisis, wonderkid
+    w = seasonTurnover({ before: pre, after: w, finished: week.finished, career, player, notes });
     for (const h of r.honours) {
       const league = w.leagues.find((l) => l.id === h.leagueId)!;
       const leagueOf = (id: string) => w.clubs.find((c) => c.id === id)?.leagueId;
@@ -497,6 +501,8 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   dressingWeek({ world: w, career, player, notes });
   // Bursa transfer dunia & rival seumur hidup
   marketNews({ world: w, career, player, notes });
+  // Manajer klub papan bawah dipecat di tengah musim
+  w = livingWeek({ world: w, career, player, notes });
   nemesisWeek({ world: w, career, player, games: games.map((g) => g.rec), seasons: seasonsAfterGames, finished: week.finished, notes });
   // Kondisi mental: kepercayaan diri & cerita kepribadian
   mindWeek({ world: w, career, player, notes });
