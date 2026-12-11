@@ -387,7 +387,7 @@ export interface Honour {
   runnerUpId: string;
 }
 
-export type Competition = 'Liga' | 'Piala' | 'Kontinental' | 'U19' | 'Amatir' | 'Timnas' | 'Timnas U20';
+export type Competition = 'Liga' | 'Piala' | 'Kontinental' | 'U19' | 'Amatir' | 'Timnas' | 'Timnas U20' | 'Uji coba';
 export type MatchStatus = 'Inti' | 'Cadangan' | 'Tidak masuk skuad' | 'Cedera' | 'Skorsing';
 
 /** Satu pertandingan pemain kita */
@@ -478,6 +478,8 @@ export interface Career {
   shirts?: ShirtSpell[];
   /** v0.64 momen penting karier untuk linimasa (terbaru di depan) */
   moments?: Moment[];
+  /** v0.66 pra-musim klubmu: kamp, tur, jadwal laga uji coba */
+  preseason?: PreseasonState;
   injury: Injury | null;
   /** riwayat cedera (terbaru di depan) */
   injuries?: InjuryRecord[];
@@ -876,6 +878,18 @@ export interface Loan {
   until: string;
 }
 
+/** v0.66 pra-musim satu musim di satu klub */
+export interface PreseasonState {
+  season: string;
+  clubId: string;
+  /** tanggal laga liga pertama */
+  first: string;
+  camp: string;
+  tour?: string;
+  fixtures: { date: string; opp: string; oppId?: string; home: boolean; abroad?: boolean }[];
+  done?: boolean;
+}
+
 /** v0.64 nomor punggung yang kamu pakai di satu klub */
 export interface ShirtSpell {
   clubId: string;
@@ -906,6 +920,7 @@ export type MomentKind =
   | 'injury'
   | 'comeback'
   | 'season'
+  | 'tour'
   | 'natCaptain'
   | 'intlRetire'
   | 'retire';

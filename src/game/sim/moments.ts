@@ -29,6 +29,7 @@ export const MOMENT_ICON: Record<MomentKind, string> = {
   injury: '🩹',
   comeback: '💪',
   season: '📅',
+  tour: '✈️',
   natCaptain: '©️',
   intlRetire: '🎖️',
   retire: '👋',
@@ -57,6 +58,7 @@ export const MOMENT_GROUP: Record<MomentKind, 'laga' | 'klub' | 'prestasi' | 'ti
   injury: 'laga',
   comeback: 'laga',
   season: 'klub',
+  tour: 'klub',
   natCaptain: 'timnas',
   intlRetire: 'timnas',
   retire: 'klub',
@@ -107,7 +109,7 @@ export function backfillMoments(career: Career, p: Player) {
   for (const t of career.trophies ?? []) addMoment(career, { key: `trophy:${t.id}:${t.season}:${t.team}`, date: seasonEnd(t.season), kind: 'trophy', title: `Juara ${t.name}`, text: `Musim ${t.season}`, team: t.team });
   for (const a of career.awards ?? []) addMoment(career, { key: `award:${a.id}:${a.season}`, date: seasonEnd(a.season), kind: 'award', title: a.name, text: `Musim ${a.season}${a.detail ? ` · ${a.detail}` : ''}` });
   if (career.intl?.debut) addMoment(career, { key: 'intl:debut', date: career.intl.debut, kind: 'cap', title: `Debut timnas ${countryName(p.nationalityId)}` });
-  for (const m of [...career.matches].reverse()) if (m.goals >= 3) addMoment(career, hatMoment(m));
+  for (const m of [...career.matches].reverse()) if (m.goals >= 3 && m.comp !== 'Uji coba') addMoment(career, hatMoment(m));
 }
 
 function hatMoment(m: MatchRecord): Moment {

@@ -40,6 +40,7 @@ import { interviewWeek } from './interview';
 import { momentsWeek } from './moments';
 import { shirtWeek } from './shirt';
 import { natCareerWeek } from './natcareer';
+import { preseasonWeek } from './preseason';
 import {
   markTrend,
   ratingMultiplier,
@@ -331,12 +332,14 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   socialWeek(career, player, games.map((g) => g.rec), rng.fork('social'), notes);
   career.matches.sort((a, b) => b.date.localeCompare(a.date));
   career.matches.length = Math.min(career.matches.length, 30);
+  // Pra-musim: kamp, tur, laga uji coba (ikut menjaga ketajaman)
+  const friendlies = preseasonWeek({ world: w, career, player, to: weekEnd, notes });
   // Ketajaman laga & beban jadwal
-  conditionWeek({ world: w, career, player, games: games.map((g) => g.rec), notes });
+  conditionWeek({ world: w, career, player, games: [...games.map((g) => g.rec), ...friendlies], notes });
   if (match) {
     if (match.minutes > 0) {
       const good = (match.rating ?? 0) >= 7.5;
-      const repChance = { Liga: 0.5, Piala: 0.4, Kontinental: 0.6, U19: 0.2, Amatir: 0.1, Timnas: 0.6, 'Timnas U20': 0.25 }[match.comp];
+      const repChance = { Liga: 0.5, Piala: 0.4, Kontinental: 0.6, U19: 0.2, Amatir: 0.1, Timnas: 0.6, 'Timnas U20': 0.25, 'Uji coba': 0 }[match.comp];
       if (good && rng.chance(repChance)) player.reputation.home = clamp(player.reputation.home + 1, 1, 100);
       if (match.motm && match.comp === 'Liga') player.reputation.home = clamp(player.reputation.home + 1, 1, 100);
       if (good && match.comp === 'Liga' && club) {
