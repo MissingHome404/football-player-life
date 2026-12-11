@@ -12,6 +12,8 @@ import { RelationsPanel } from './RelationsPanel';
 import { DressingRoomPanel, ManagerTalkPanel } from './DressingRoom';
 import { NemesisPanel } from './NemesisPanel';
 import { AwardsPanel } from './AwardsPanel';
+import { MomentsPanel } from './Moments';
+import { clubNumbers, myShirt } from '../game/sim/shirt';
 import { NationalView } from './NationalView';
 import { LeagueHistory, LeagueStats, StatsView } from './StatsView';
 import { SearchView } from './SearchView';
@@ -136,7 +138,8 @@ export function WorldBrowser() {
           <div className="brand">⚽ Football Player Life</div>
           {career && (
             <div className="top-sub muted small">
-              {fullName(user!)} · {myClub?.name ?? career.teamLabel}
+              {fullName(user!)} · {user && myShirt(career, user) !== undefined && `#${myShirt(career, user)} `}
+              {myClub?.name ?? career.teamLabel}
             </div>
           )}
         </div>
@@ -187,7 +190,12 @@ export function WorldBrowser() {
               </div>
             </div>
           )}
-          {k === 'awards' && career && <AwardsPanel />}
+          {k === 'awards' && career && (
+            <div className="rel-page">
+              <AwardsPanel />
+              <MomentsPanel />
+            </div>
+          )}
           {k === 'life' && career && <LifeView />}
           {k === 'national' && <NationalView key={view.countryId ?? 'mine'} countryId={view.countryId} />}
           {k === 'stats' && <StatsView key={view.leagueId ?? 'mine'} leagueId={view.leagueId} />}
@@ -602,6 +610,8 @@ function ClubView({ clubId }: { clubId: string }) {
   const league = world.leagues.find((l) => l.id === club.leagueId)!;
   const manager = world.staff.find((s) => s.id === club.managerId)!;
   const rivals = rivalsOf(world, club);
+  const career = useGame((s) => s.career);
+  const numbers = useMemo(() => clubNumbers(idx.squadByClub.get(clubId) ?? [], clubId, career), [idx, clubId, career]);
   const squad = (idx.squadByClub.get(clubId) ?? [])
     .filter((p) => (tab === 'youth' ? p.isYouth : !p.isYouth))
     .sort((a, b) => POS_ORDER[a.mainPosition] - POS_ORDER[b.mainPosition] || b.ca - a.ca);
@@ -704,6 +714,7 @@ function ClubView({ clubId }: { clubId: string }) {
           <table className="tbl">
             <thead>
               <tr>
+                {tab === 'senior' && <th title="Nomor punggung">No</th>}
                 <th>Pos</th>
                 <th className="left">Nama</th>
                 <th>Neg</th>
@@ -726,6 +737,7 @@ function ClubView({ clubId }: { clubId: string }) {
                 const here = st && st[4] === clubId;
                 return (
                 <tr key={p.id} className={`click ${p.isUser ? 'mine' : ''}`} onClick={() => go({ kind: 'player', playerId: p.id })}>
+                  {tab === 'senior' && <td className="num shirt-no">{numbers.get(p.id) ?? ''}</td>}
                   <td>
                     <span className="pos">{p.mainPosition}</span>
                   </td>
@@ -784,6 +796,10 @@ function PlayerView({ playerId }: { playerId: string }) {
   const hl = roleHighlight(roleSel);
   const changes = p.isUser ? career?.lastReport?.attrChanges : undefined;
   const club: Club | undefined = p.contract ? idx.clubById.get(p.contract.clubId) : undefined;
+  const shirtNo = useMemo(
+    () => (club && !p.isYouth ? (p.isUser && career ? myShirt(career, p) : clubNumbers(idx.squadByClub.get(club.id) ?? [], club.id, career).get(p.id)) : undefined),
+    [club, p, career, idx],
+  );
   const age = ageOn(p.birthDate, today);
   const label = personalityLabel(p);
   const info = PERSONALITY_INFO[label];
@@ -803,7 +819,7 @@ function PlayerView({ playerId }: { playerId: string }) {
           {club && <Badge club={club} size={64} />}
           <div>
             <h1>
-              {fullName(p)} <RenameButton kind="pemain" id={p.id} />
+              {fullName(p)} {shirtNo !== undefined && <span className="shirt-tag" title="Nomor punggung">#{shirtNo}</span>} <RenameButton kind="pemain" id={p.id} />
               {career && !career.retired && (
                 <button className="rename-btn" title="Edit pemain di editor in-game" aria-label="Edit pemain di editor in-game" onClick={() => go({ kind: 'editor', playerId: p.id })}>
                   🛠️

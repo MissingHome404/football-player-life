@@ -37,6 +37,8 @@ import { agentWeek } from './agent';
 import { conditionWeek, noteMonthAttrs, reportWeek } from './condition';
 import { livingWeek, seasonTurnover } from './living';
 import { interviewWeek } from './interview';
+import { momentsWeek } from './moments';
+import { shirtWeek } from './shirt';
 import {
   markTrend,
   ratingMultiplier,
@@ -513,6 +515,10 @@ export function advanceWeek(world: World, prev: Career): WeekResult {
   reportWeek({ world: w, career, player, notes });
   // Wawancara setelah laga yang menonjol
   interviewWeek({ world: w, career, player, games: games.map((g) => g.rec) });
+  // Nomor punggung: pilih saat gabung klub, nomor ikonik saat kamu pantas
+  shirtWeek({ world: w, career, player, notes });
+  // Linimasa momen karier (dibandingkan dengan awal minggu, jadi dipanggil paling akhir)
+  momentsWeek({ world: w, prev, career, player, games: games.map((g) => g.rec) });
   w = withPlayer(w, player);
 
   // 8. Event inbox
