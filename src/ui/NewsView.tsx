@@ -7,6 +7,7 @@ import { PageTitle } from './CareerHome';
 import { NEWS_KIND_LABEL } from '../game/sim/news';
 import { MarketList } from './NemesisPanel';
 import { WorldHistory } from './WorldHistory';
+import { mediaPersona } from '../game/sim/interview';
 import type { NewsItem, NewsKind } from '../game/types';
 
 const KIND_ICON: Record<NewsKind, string> = {
@@ -74,6 +75,7 @@ export function NewsView() {
   const markNewsSeen = useGame((s) => s.markNewsSeen);
   const [filter, setFilter] = useState<Filter | 'bursa' | 'dunia'>('semua');
   const events = useGame((s) => s.world?.history?.length ?? 0);
+  const persona = useGame((s) => (s.career ? mediaPersona(s.career) : null));
   const transfers = useGame((s) => s.world?.transfers?.length ?? 0);
   // tanggal "sudah dibaca" saat halaman dibuka, supaya label Baru tetap terlihat selama halaman terbuka
   const [seen] = useState(career.newsSeen ?? '');
@@ -95,6 +97,7 @@ export function NewsView() {
           mine.length ? (
             <span className="pill">
               Citra media: {pos} positif · {neg} negatif
+              {persona && ` · persona: ${persona}`}
             </span>
           ) : undefined
         }

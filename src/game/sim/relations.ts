@@ -340,8 +340,10 @@ type Kind = 'good' | 'bad' | 'bench';
 function interviewKind(c: EventCtx): Kind | null {
   const m = lastMatch(c);
   if (!m || c.age < 17) return null;
-  if (m.minutes > 0 && (m.goals > 0 || m.motm || (m.rating ?? 0) >= 7.6)) return 'good';
-  if (m.minutes > 0 && (m.rating ?? 7) <= 5.7) return 'bad';
+  // v0.63: pemain yang sudah dikenal diwawancarai di mixed zone (interview.ts); ini wartawan lokal
+  const local = c.player.reputation.home < 12;
+  if (local && m.minutes > 0 && (m.goals > 0 || m.motm || (m.rating ?? 0) >= 7.6)) return 'good';
+  if (local && m.minutes > 0 && (m.rating ?? 7) <= 5.7) return 'bad';
   const benched = c.career.matches.slice(0, 3).filter((x) => x.comp === 'Liga' && x.minutes === 0 && x.status !== 'Cedera' && x.status !== 'Skorsing');
   if (benched.length === 3) return 'bench';
   return null;
@@ -381,7 +383,7 @@ const INTERVIEW: EventDef = {
     const q = QUOTES[kind];
     return {
       from: 'Media',
-      title: 'Wawancara setelah laga',
+      title: kind === 'bench' ? 'Ditanya soal menit bermain' : 'Wartawan lokal menunggumu',
       body: situation,
       eventId: 'interview',
       data: { kind },

@@ -472,6 +472,8 @@ export interface Career {
   /** bulan yang sedang berjalan untuk laporan pelatih, YYYY-MM */
   reportMonth?: string;
   coachReports?: CoachReport[];
+  /** v0.63 gaya jawaban wawancara setelah laga */
+  mediaStyle?: { humble: number; bold: number; quiet: number; heart: number };
   injury: Injury | null;
   /** riwayat cedera (terbaru di depan) */
   injuries?: InjuryRecord[];
