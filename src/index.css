@@ -875,3 +875,10 @@ input { font: inherit; }
 .nem-tbl td { font-variant-numeric: tabular-nums; }
 .nem-pill { margin-left: 8px; background: #4a1f14; border-color: #e0703f; color: #ffb98f; }
 .tbl.market tr.mine td { background: rgba(63, 191, 127, .08); }
+
+/* Kondisi mental (v0.59) */
+.mind-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.mind-parts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.mind-tip { margin: 8px 0 0; }
+.mind-arc { margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--accent-2); border-radius: 6px; }
+.mind-growth { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }

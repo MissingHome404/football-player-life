@@ -523,6 +523,32 @@ export interface Career {
   rumorSeason?: string;
   /** v0.58 rival seumur hidup: pemain seangkatan yang terus dibandingkan denganmu */
   nemesis?: Nemesis;
+  /** v0.59 kondisi mental: kepercayaan diri dan cerita kepribadian */
+  mind?: Mind;
+}
+
+export interface Mind {
+  /** kepercayaan diri 0-100 (50 = netral) */
+  confidence: number;
+  /** minggu berturut-turut dengan stres >= 75 */
+  stressWeeks: number;
+  /** cerita bersambung yang sedang berjalan */
+  arc?: MindArc;
+  /** cerita baru paling cepat mulai tanggal ini */
+  arcCooldown?: string;
+  /** cerita yang sudah selesai (`id` atau `id:klub`), tidak diulang */
+  arcsDone?: string[];
+  /** perubahan kepribadian dari cerita (terbaru di depan) */
+  growth?: { date: string; attr: string; d: number; why: string }[];
+}
+export interface MindArc {
+  id: string;
+  /** tahap berikutnya (0 = selesai) */
+  step: number;
+  /** tanggal tahap berikutnya muncul */
+  due: string;
+  since: string;
+  data?: { clubId?: string; playerId?: string; ca?: number };
 }
 
 export interface Nemesis {
