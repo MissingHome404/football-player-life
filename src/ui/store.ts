@@ -19,6 +19,8 @@ import { ageOn } from '../game/gen/player';
 import { advanceWeek, newCareer, pendingChoices, resolveChoice } from '../game/sim/week';
 import { acceptOffer, rejectOffer } from '../game/sim/transfer';
 import { hireAgent } from '../game/sim/agent';
+import { retireIntl } from '../game/sim/natcareer';
+import { Rng } from '../game/rng';
 import { negotiate, type Demand } from '../game/sim/nego';
 import { applyWish, initRelations } from '../game/sim/relations';
 import { applyLife, type LifeOp } from '../game/sim/life';
@@ -126,6 +128,8 @@ interface State {
   /** v0.60 satu ronde negosiasi; hasilnya jawaban klub */
   negotiate: (offerId: string, demand: Demand) => string;
   hireAgent: (agent: Agent) => void;
+  /** v0.65 pensiun dari timnas; hasilnya teks */
+  retireIntl: () => string;
   fireAgent: () => void;
   setWish: (patch: Partial<Pick<Career, 'listed' | 'wantsLoan'>>) => void;
   /** v0.57 bicara empat mata dengan manajer; hasilnya jawaban manajer */
@@ -423,6 +427,20 @@ export const useGame = create<State>((set, get) => ({
     set({ career: r.career });
     void get().saveNow();
     return r.result;
+  },
+  retireIntl: () => {
+    const { world, career } = get();
+    if (!world || !career || career.intl?.retired) return '';
+    const p = world.players.find((q) => q.id === career.playerId);
+    if (!p) return '';
+    const next = structuredClone(career);
+    const text = retireIntl(next, p, new Rng(`${career.characterSeed}:natret:${career.week}`));
+    if (!text) return '';
+    // tawaran pensiun yang masih menunggu ikut terjawab
+    for (const m of next.inbox) if (m.eventId === 'nat_retire' && m.chosen === undefined) Object.assign(m, { chosen: 0, result: text });
+    set({ career: next });
+    void get().saveNow();
+    return text;
   },
   hireAgent: (agent) => {
     const { career } = get();

@@ -29,6 +29,8 @@ export const MOMENT_ICON: Record<MomentKind, string> = {
   injury: '🩹',
   comeback: '💪',
   season: '📅',
+  natCaptain: '©️',
+  intlRetire: '🎖️',
   retire: '👋',
 };
 
@@ -55,6 +57,8 @@ export const MOMENT_GROUP: Record<MomentKind, 'laga' | 'klub' | 'prestasi' | 'ti
   injury: 'laga',
   comeback: 'laga',
   season: 'klub',
+  natCaptain: 'timnas',
+  intlRetire: 'timnas',
   retire: 'klub',
 };
 

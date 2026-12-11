@@ -753,6 +753,18 @@ export interface NationalCareer {
   called: NatTeam | null;
   calledFor?: string;
   tournaments: { id: string; name: string; stage: string; apps: number; goals: number }[];
+  /** v0.65 pelatih timnas negaramu dan kepercayaannya padamu (-50..50) */
+  coach?: { name: string; nat: string; since: string; trust: number; country: string };
+  /** v0.65 ban kapten timnas */
+  captain?: 'captain' | 'vice';
+  /** nama kapten timnas bila bukan kamu */
+  captainName?: string;
+  /** kunci pemilihan kapten terakhir (`pelatihSejak:siklus`) */
+  captainKey?: string;
+  /** turnamen terakhir yang sudah diproses (pelatih dipecat, tawaran pensiun) */
+  seenT?: string;
+  /** tanggal pensiun dari timnas */
+  retired?: string;
 }
 
 /** Kehidupan dan barang milik pemain (lihat sim/life.ts) */
@@ -894,6 +906,8 @@ export type MomentKind =
   | 'injury'
   | 'comeback'
   | 'season'
+  | 'natCaptain'
+  | 'intlRetire'
   | 'retire';
 
 /** v0.64 satu momen di linimasa karier */

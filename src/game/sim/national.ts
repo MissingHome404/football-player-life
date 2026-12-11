@@ -31,6 +31,7 @@ import { afterGame, serveBan } from './discipline';
 import { nationStyle, type EngineInput } from './engine';
 import type { NatPlayed } from './awards';
 import { stageStakes } from './stakes';
+import { natBonus } from './natcareer';
 
 export const SQUAD_SIZE = 23;
 export const SQUAD_GK = 3;
@@ -144,6 +145,8 @@ function poolOf(world: World, countryId: string): Player[] {
 function natScore(p: Player, career?: Career): number {
   let v = p.ca + p.reputation.world * 0.05;
   if (p.isUser && career) {
+    // v0.65 kepercayaan pelatih timnas & ban kapten
+    v += natBonus(career);
     const form = recentForm(career, 5);
     if (form !== null) v += form >= 7.2 ? 4 : form <= 6.1 ? -3 : 0;
   }
@@ -157,6 +160,8 @@ function natScore(p: Player, career?: Career): number {
 export function nationalSquad(world: World, countryId: string, team: NatTeam, date: string, user?: Player, career?: Career): Player[] {
   let pool = poolOf(world, countryId);
   if (user && user.nationalityId === countryId) pool = [...pool.filter((p) => p.id !== user.id), user];
+  // v0.65 pensiun dari timnas: tidak dipanggil lagi
+  if (user && career?.intl?.retired) pool = pool.filter((p) => p.id !== user.id);
   if (team === 'u20') pool = pool.filter((p) => ageOn(p.birthDate, date) <= U20_AGE);
   if (career?.injury && user) pool = pool.filter((p) => p.id !== user.id);
   const sorted = [...pool].sort((a, b) => natScore(b, career) - natScore(a, career));
@@ -430,7 +435,8 @@ export function nationalWeek(
       msg(`intl-call-${eventId}`, `Dipanggil Timnas U-20 ${cname}`, `Kamu masuk skuad Timnas U-20 ${cname} untuk ${label}. Tampil bagus di sini bisa membuka jalan ke tim senior.`);
     } else if (before && career.injury) {
       msg(`intl-call-${eventId}`, 'Absen dari timnas karena cedera', `Kamu tidak bisa dipanggil untuk ${label} karena cedera.`);
-    } else if (before === 'senior') {
+    } else if (before === 'senior' && nc.caps < 3 && !nc.retired) {
+      // v0.65 pemain langganan (3+ caps) dapat pesan "dicoret" berpilihan dari natcareer.ts
       msg(`intl-call-${eventId}`, `Tidak dipanggil Timnas ${cname}`, `Namamu tidak ada di skuad untuk ${label}. Pelatih memilih pemain lain; jaga performamu di klub supaya dipanggil lagi.`);
     }
   };
