@@ -453,6 +453,13 @@ export interface Career {
   currentDate: string;
   week: number; // jumlah minggu yang sudah dijalani
   fitness: number; // kebugaran 0-100
+  /** v0.61 ketajaman laga 0-100 (save lama: 60) */
+  sharpness?: number;
+  /** v0.61 perubahan atribut dari latihan bulan ini (untuk laporan pelatih) */
+  monthAttrs?: Record<string, number>;
+  /** bulan yang sedang berjalan untuk laporan pelatih, YYYY-MM */
+  reportMonth?: string;
+  coachReports?: CoachReport[];
   injury: Injury | null;
   /** riwayat cedera (terbaru di depan) */
   injuries?: InjuryRecord[];
@@ -628,6 +635,32 @@ export interface NewsItem {
   me?: boolean;
   tone?: 1 | 0 | -1;
   fans?: FanComment[];
+}
+
+/** v0.61 laporan bulanan pelatih */
+export interface CoachReport {
+  /** bulan yang dilaporkan, YYYY-MM */
+  month: string;
+  date: string;
+  coach: string;
+  grade: 'A' | 'B' | 'C' | 'D' | 'E';
+  /** rata-rata nilai latihan */
+  train: number | null;
+  /** CA awal & akhir bulan */
+  ca: [number, number];
+  /** perubahan atribut terbesar */
+  attrs: [string, number][];
+  apps: number;
+  minutes: number;
+  rating: number | null;
+  sharp: number;
+  fitness: number;
+  load: number;
+  strengths: string[];
+  weaknesses: string[];
+  /** perkiraan potensi (skala CA) */
+  potential: [number, number];
+  advice: string[];
 }
 
 export interface TrainingLogEntry {

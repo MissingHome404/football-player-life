@@ -7,6 +7,7 @@ import { addDays } from '../date';
 import { ageOn } from '../gen/player';
 import { econOf } from './economy';
 import { lifeInjuryFactor } from './life';
+import { loadInjuryFactor } from './condition';
 import type { EventDef } from './events';
 
 type Severity = NonNullable<Injury['severity']>;
@@ -38,7 +39,7 @@ export function physioCost(player: Player, weeks: number): number {
 /** Pengali risiko cedera pemain kita: staf pribadi dan masa rawan setelah cedera */
 export function injuryFactor(career: Career): number {
   const f = career.fragile && career.fragile.weeks > 0 ? career.fragile.factor : 1;
-  return lifeInjuryFactor(career) * f;
+  return lifeInjuryFactor(career) * f * loadInjuryFactor(career);
 }
 
 /**

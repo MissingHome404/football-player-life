@@ -17,6 +17,7 @@ import { clubKey, tacticFam } from './understanding';
 import { matchVenue, rivalry } from './rivals';
 import { leagueStakes } from './stakes';
 import { applyMind, mindRating } from './mind';
+import { applyCondition, conditionSelection, sharpRating } from './condition';
 
 type Group = 'GK' | 'DEF' | 'MID' | 'ATT';
 const GROUP: Record<Position, Group> = {
@@ -111,6 +112,8 @@ export function selection(rng: Rng, p: Player, teammates: Player[], career: Care
   const form = recentForm(career, 3);
   let mine = p.ca + rng.normal(0, 5) + bonus;
   if (career.fitness < 55) mine -= (55 - career.fitness) / 2;
+  // v0.61 belum tajam / kelelahan menumpuk
+  mine += conditionSelection(career);
   if (form !== null) mine += form >= 7.2 ? 4 : form <= 6.1 ? -4 : 0;
   // janji peran di kontrak dan janji manajer setelah diprotes
   if (p.contract?.role === 'Inti') mine += 5;
@@ -203,6 +206,7 @@ export function engineGame(o: {
   if (user) {
     applyBadges(user.a, career.badges);
     applyMind(user.a, career);
+    applyCondition(user.a, career);
     for (const k of ['pace', 'acc', 'sta'] as const) user.a[k] *= fit;
   }
   const ourTeam: ETeam = {
@@ -225,6 +229,7 @@ export function engineGame(o: {
     const a = engineAttrs(p);
     applyBadges(a, career.badges);
     applyMind(a, career);
+    applyCondition(a, career);
     for (const k of ['pace', 'acc', 'sta'] as const) a[k] *= fit;
     a.inj = injuryRisk(p) * injuryFactor(career);
     const formation = o.ours.tactic?.formation ?? o.ours.formation;
@@ -423,7 +428,7 @@ export function userMatch(
     }
   } else {
     perf = performance(rng, p, status, teamCA, score, career.fitness);
-    if (perf.rating !== undefined) perf.rating = Math.round(clamp(perf.rating + mindRating(career), 4, 10) * 10) / 10;
+    if (perf.rating !== undefined) perf.rating = Math.round(clamp(perf.rating + mindRating(career) + sharpRating(career), 4, 10) * 10) / 10;
   }
   const rec: MatchRecord = { date, comp, season, team, opponent, opponentId, home, score, status, ...perf, ...extra };
   // suasana laga: stadion, penonton, derby

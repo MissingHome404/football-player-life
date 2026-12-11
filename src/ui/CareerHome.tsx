@@ -1,5 +1,7 @@
 // Beranda karier: status hidup, rencana minggu ini, inbox, dan laporan minggu lalu.
 
+import { CoachReportPanel } from './CoachReport';
+import { LOAD_LABEL, SHARP_LABEL, matchLoad, sharpOf } from '../game/sim/condition';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useGame, type View } from './store';
 import { Badge, Stars, caStars, money } from './components';
@@ -108,6 +110,14 @@ export function StatusStrip() {
           )}
           {(career.ban?.club ?? 0) > 0 && <span className="loss"> · Skorsing klub {career.ban!.club} laga</span>}
           {(career.ban?.nat ?? 0) > 0 && <span className="loss"> · Skorsing timnas {career.ban!.nat} laga</span>}
+        </span>
+      </div>
+      <div className="life-item">
+        <div className="muted small">Ketajaman laga</div>
+        <Meter value={sharpOf(career)} />
+        <span className="muted small" title="Ketajaman naik dengan menit bertanding. Beban = laga penuh dalam 3 minggu terakhir.">
+          {sharpOf(career)} / 100 · {SHARP_LABEL(sharpOf(career))}
+          {matchLoad(career) > 4 && <span className="warn"> · jadwal {LOAD_LABEL(matchLoad(career)).toLowerCase()}</span>}
         </span>
       </div>
       <div className="life-item">
@@ -351,6 +361,7 @@ export function PlanView() {
         <PlanPanel />
         <div className="home-side">
           <ReportPanel />
+          <CoachReportPanel />
         </div>
       </div>
     </div>
