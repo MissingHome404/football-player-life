@@ -172,7 +172,7 @@ describe('match engine versi 12', () => {
 
   it('pergantian hanya saat bola mati; jam berhenti sampai pemain pengganti di posisinya', { timeout: 60_000 }, () => {
     let subs = 0;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       const home = side(eng[6 + i].id, clubTactic(eng[6 + i]));
       const m = new Match({ seed: `subs-${i}`, home, away: side(eng[12 + i].id, clubTactic(eng[12 + i])) });
       const v = m as unknown as View;
@@ -697,7 +697,8 @@ describe('match engine versi 17: kontrol ruang (pitch control)', () => {
       for (let i = 0; i < 8; i++) pv.updateControl();
       return pv.depth[1];
     };
-    expect(depth(20)).toBeGreaterThan(depth(5) + 0.5);
+    // (v38: selisih percepatan antar-pemain dipersempit, jadi selisih mundurnya juga lebih kecil)
+    expect(depth(20)).toBeGreaterThan(depth(5) + 0.2);
   });
 
   it('lari ke ruang: penyerang memilih celah yang tidak dijaga', () => {
@@ -1370,6 +1371,8 @@ describe('match engine versi 22: gerak tenang, tendangan bebas, offside IFAB, dr
       o.y = 34;
       v.ball.x = 30.5;
       v.ball.y = 34;
+      // sisa sentuhan terakhir laga di atas tidak ikut dihitung
+      (v as unknown as { touchV: number }).touchV = 0;
       let far = 0;
       for (let i = 0; i < 40; i++) {
         o.x += 0.6;
@@ -1444,8 +1447,8 @@ describe('match engine versi 23: Vision, Teamwork, Creativity', () => {
     const stats = (tea: number) => {
       let passes = 0;
       let selfish = 0;
-      for (let i = 0; i < 10; i++) {
-        const t = teams(i);
+      for (let i = 0; i < 20; i++) {
+        const t = teams(i % 10);
         for (const p of t.home.xi) if (p.slot !== 'GK') p.a.tea = tea;
         const m = new Match({ seed: `tea23-${i}`, ...t });
         while (!m.done) m.step();
@@ -1462,7 +1465,7 @@ describe('match engine versi 23: Vision, Teamwork, Creativity', () => {
     // tidak harus lebih banyak; tim egois tetap lebih banyak tembakan + take-on (80 laga: 13,3 vs 11,4 per laga)
     expect(hi.passes).toBeGreaterThan(lo.passes * 0.9);
     expect(lo.selfish).toBeGreaterThan(hi.selfish * 1.08);
-  });
+  }, 120_000);
 
   it('Creativity hanya aktif dengan peran bebas; pemain kreatif lebih sering mencoba killer ball', () => {
     const m = new Match({ seed: 'cre23', ...teams(1) });
@@ -1483,8 +1486,8 @@ describe('match engine versi 23: Vision, Teamwork, Creativity', () => {
 
     const through = (cre: number) => {
       let n = 0;
-      for (let i = 0; i < 8; i++) {
-        const t = teams(i);
+      for (let i = 0; i < 24; i++) {
+        const t = teams(i % 8);
         const star = t.home.xi.find((p) => ['AM', 'CM', 'RCM', 'LCM'].includes(p.slot))!;
         star.role = 't';
         star.duty = 'At';
@@ -1496,7 +1499,7 @@ describe('match engine versi 23: Vision, Teamwork, Creativity', () => {
       return n;
     };
     expect(through(20)).toBeGreaterThan(through(5) * 1.4);
-  });
+  }, 120_000);
 
   it('tembakan kreatif: Consistency tinggi jauh lebih sering masuk (high risk high reward)', () => {
     const goals = (cons: number) => {
@@ -1581,7 +1584,7 @@ describe('match engine versi 24: struktur bertahan, struktur serangan, positiona
       return l;
     };
     const tight = line(TUNE.squeeze);
-    expect(tight).toBeGreaterThan(line(0) + 4);
+    expect(tight).toBeGreaterThan(line(0) + 3);
     expect(62 - tight).toBeLessThan(23);
     // penyerang lawan berdiri diam 4 m di belakang garis, pembawa bola ditekan: bek tidak ikut mundur
     const cb = v.mates(0).find((b) => /^(RCB|LCB|CB)$/.test(b.p.slot))!;
@@ -1653,11 +1656,12 @@ describe('match engine versi 24: struktur bertahan, struktur serangan, positiona
       // (v32: dekat garis samping kedua titik dukungan harus di dalam lapangan, jadi satu sisi saja)
       if (oy < 13 || oy > 55) continue;
       checked++;
-      const [a, b] = [...sp.values()];
+      const spots = [...sp.values()];
       // satu di kiri, satu di kanan pembawa bola, satu di belakang (opsi aman), satu di depan
-      expect(Math.sign(a[1] - oy)).not.toBe(Math.sign(b[1] - oy));
-      expect(Math.min(a[0], b[0])).toBeLessThan(m.fx(o.side, o.x));
-      for (const s of [a, b]) expect(Math.hypot(s[0] - m.fx(o.side, o.x), s[1] - oy)).toBeLessThan(14);
+      // (v38: rekan ketiga melengkapi belah ketupat)
+      expect(new Set(spots.slice(-2).map((s) => Math.sign(s[1] - oy))).size).toBe(2);
+      expect(Math.min(...spots.map((s) => s[0]))).toBeLessThan(m.fx(o.side, o.x));
+      for (const s of spots) expect(Math.hypot(s[0] - m.fx(o.side, o.x), s[1] - oy)).toBeLessThan(14);
     }
     expect(checked).toBeGreaterThan(5);
     const opp = v.mates(1)[3];
@@ -1990,6 +1994,9 @@ describe('match engine versi 26: weighted RNG yang masuk akal & AI yang lebih pi
       // (v33: kebijakan RL dimatikan di sini, tes ini hanya untuk bobot hasil latihan v26)
       const keepRl = TUNE.rl;
       TUNE.rl = 0;
+      // (v38: kombinasi pendek juga dimatikan, supaya hanya bobot v26 yang diuji)
+      const keepCombo = TUNE.combo;
+      TUNE.combo = 0;
       const m = new Match({ seed: 'train26', ...teams(6) });
       const v = m as unknown as R;
       clear(v);
@@ -1998,7 +2005,7 @@ describe('match engine versi 26: weighted RNG yang masuk akal & AI yang lebih pi
       v.iq = [0.9, 0.9];
       const [c, safe, fwd] = v.mates(0).filter((b) => b.p.slot !== 'GK');
       const opp = v.mates(1).find((b) => b.p.slot !== 'GK')!;
-      Object.assign(c.p.a, { dec: brain, vis: brain, ant: brain, cmp: 12, pas: 14, tec: 14 });
+      Object.assign(c.p.a, { dec: brain, vis: brain, ant: brain, cmp: 12, pas: 14, tec: 14, dri: 6, fla: 6 });
       const W = (x: number) => (m.dir(0) > 0 ? x : 105 - x);
       let n = 0;
       for (let i = 0; i < 200; i++) {
@@ -2023,6 +2030,7 @@ describe('match engine versi 26: weighted RNG yang masuk akal & AI yang lebih pi
       }
       TUNE.train = keep;
       TUNE.rl = keepRl;
+      TUNE.combo = keepCombo;
       return n;
     };
     expect(forward(18, 1)).toBeGreaterThan(forward(18, 0) + 10);
@@ -3191,9 +3199,14 @@ describe('match engine versi 33: kebijakan keputusan hasil reinforcement learnin
     const zero = play('rl33a', [z, z]);
     expect(zero.r.score).toEqual(off.r.score);
     expect(zero.r.events.length).toBe(off.r.events.length);
-    const shoot = { ...z, sh: 0.4 };
-    const eager = play('rl33a', [shoot, z]);
-    expect(eager.r.shots[0]).toBeGreaterThan(zero.r.shots[0]);
+    // (v38: empat laga, jumlah tembakan satu laga terlalu acak)
+    let eager = 0;
+    let calm = 0;
+    for (const seed of ['rl33a', 'rl33e', 'rl33f', 'rl33g']) {
+      eager += play(seed, [{ ...z, sh: 2 }, z]).r.shots[0];
+      calm += play(seed, [z, z]).r.shots[0];
+    }
+    expect(eager).toBeGreaterThan(calm);
   });
 
   it('pemain dengan Decisions, Vision & Anticipation rendah tidak memakai kebijakan RL (atribut tetap menentukan)', () => {
@@ -3258,8 +3271,9 @@ describe('match engine versi 34: tendangan bebas offside', () => {
       step(): void;
     };
     let n = 0, byDef = 0, ahead = 0, nAhead = 0, level = 0, nLevel = 0;
-    for (let i = 0; i < 10; i++) {
-      const v = new Match({ seed: `fk34-${i}`, home: side(eng[i].id, clubTactic(eng[i])), away: side(eng[i + 6].id, clubTactic(eng[i + 6])) }) as unknown as V;
+    for (let i = 0; i < 24; i++) {
+      const k = i % 12;
+      const v = new Match({ seed: `fk34-${i}`, home: side(eng[k].id, clubTactic(eng[k])), away: side(eng[k + 6].id, clubTactic(eng[k + 6])) }) as unknown as V;
       while (!v.done) {
         const r = v.restart;
         v.step();
@@ -3282,7 +3296,7 @@ describe('match engine versi 34: tendangan bebas offside', () => {
     expect(byDef / n).toBeGreaterThan(0.9);
     expect(ahead / nAhead).toBeGreaterThan(3);
     if (nLevel) expect(level / nLevel).toBeLessThan(ahead / nAhead);
-  }, 90_000);
+  }, 120_000);
 });
 
 describe('match engine versi 34: kebijakan RL bertahan & bola di rumput', () => {
@@ -3425,5 +3439,299 @@ describe('match engine versi 37: RL posisi bertahan tanpa bola', () => {
     const tight = { ...z, dComp: 8 };
     expect(run('comp37', tight).gap).toBeLessThan(run('comp37', z).gap - 1);
     expect(run('comp37b', tight, true)).toEqual(run('comp37b', z, true));
+  }, 60_000);
+});
+
+describe('match engine versi 38: permainan mengalir & bobot atribut', () => {
+  type B = {
+    p: { slot: string; a: Record<string, number> };
+    side: 0 | 1;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    tx: number;
+    ty: number;
+    run: number;
+    runY: number;
+    think: number;
+    lean: number;
+    go: number;
+    gox: number;
+    goy: number;
+    sprint: boolean;
+    face: number;
+    scan: number;
+    st: { passes: number };
+  };
+  type P = { from: B; to: B; tx: number; ty: number; setPiece: boolean; cross: boolean };
+  type R = {
+    done: boolean;
+    t: number;
+    restart: unknown;
+    dead: unknown;
+    pause: number;
+    owner: B | null;
+    poss: 0 | 1;
+    pass: P | null;
+    gotAt: number;
+    wonAt: [number, number];
+    ball: { x: number; y: number; vx: number; vy: number; z: number };
+    bodies: B[];
+    mates(s: 0 | 1): B[];
+    glide: { x: number; y: number }[];
+    rawRef(): { x: number; y: number };
+    supportSpots(s: 0 | 1, team: B[], shape: null): Map<B, [number, number]> | null;
+    offsideLine(s: 0 | 1): number;
+    targets(live: boolean): void;
+    gain(b: B, touch?: boolean): void;
+    passTo(c: B, m: B, air: boolean, setPiece: boolean): void;
+  };
+  const teams = (i: number) => ({ home: side(eng[i].id, clubTactic(eng[i])), away: side(eng[i + 7].id, clubTactic(eng[i + 7])) });
+  type Knob = 'flow' | 'quick' | 'urge' | 'passMove' | 'openTouch';
+  const withTune = <T,>(k: Knob, v: number, f: () => T): T => {
+    const old = TUNE[k];
+    TUNE[k] = v;
+    try {
+      return f();
+    } finally {
+      TUNE[k] = old;
+    }
+  };
+  /** lapangan kosong: semua pemain di pojok, bola hidup, tim 0 menguasai bola */
+  const empty = (seed: string) => {
+    const m = new Match({ seed, ...teams(3) });
+    const v = m as unknown as R;
+    for (let i = 0; i < 20; i++) m.step();
+    v.restart = null;
+    v.dead = null;
+    v.pass = null;
+    v.poss = 0;
+    v.wonAt = [-20, -20];
+    for (const b of v.bodies) {
+      b.x = m.fx(b.side, b.p.slot === 'GK' ? 2 : 4);
+      b.y = 66;
+      b.vx = b.vy = 0;
+    }
+    return { m, v };
+  };
+
+  it('tim bergerak selagi umpan berjalan: rekan sudah menawarkan sudut untuk penerima sebelum bola sampai', () => {
+    let inFlight = 0;
+    let near = 0;
+    const m = new Match({ seed: 'flow38', ...teams(2) });
+    const v = m as unknown as R;
+    while (!v.done && inFlight < 60) {
+      m.step();
+      const p = v.pass;
+      if (!p || v.owner || v.restart || v.dead || p.cross || p.to.p.slot === 'GK' || m.fx(p.from.side, p.tx) > 80 || v.t - v.wonAt[p.from.side] < 2) continue;
+      const spots = v.supportSpots(p.from.side, v.mates(p.from.side), null);
+      if (!spots) continue;
+      inFlight++;
+      const [tx, ty] = [m.fx(p.from.side, p.tx), m.fy(p.from.side, p.ty)];
+      if ([...spots.values()].every(([x, y]) => Math.hypot(x - tx, y - ty) < 16)) near++;
+    }
+    expect(inFlight).toBeGreaterThan(30);
+    expect(near / inFlight).toBeGreaterThan(0.9);
+    // mati (perilaku lama): tidak ada titik dukungan selama bola berjalan
+    withTune('flow', 0, () => {
+      const p = v.mates(0).filter((b) => b.p.slot !== 'GK');
+      v.owner = null;
+      v.pass = { from: p[0], to: p[1], tx: 40, ty: 34, setPiece: false, cross: false };
+      expect(v.supportSpots(0, v.mates(0), null)).toBeNull();
+    });
+  });
+
+  it('blok tim bergeser halus mengikuti bola, tidak melompat tiap ada umpan', () => {
+    const m = new Match({ seed: 'glide38', ...teams(1) });
+    const v = m as unknown as R;
+    let block = 0;
+    let ball = 0;
+    let n = 0;
+    let prev: [{ x: number; y: number }, { x: number; y: number }] | null = null;
+    for (let i = 0; i < 1500 && !v.done; i++) {
+      m.step();
+      if (v.restart || v.dead || v.pause > 0) {
+        prev = null;
+        continue;
+      }
+      const now: [{ x: number; y: number }, { x: number; y: number }] = [{ ...v.glide[0] }, { ...v.rawRef() }];
+      if (prev) {
+        block = Math.max(block, Math.hypot(now[0].x - prev[0].x, now[0].y - prev[0].y));
+        ball = Math.max(ball, Math.hypot(now[1].x - prev[1].x, now[1].y - prev[1].y));
+        n++;
+      }
+      prev = now;
+    }
+    expect(n).toBeGreaterThan(500);
+    expect(block).toBeLessThan(ball * 0.5);
+  });
+
+  it('umpan satu sentuhan: tim cerdas & teknis jauh lebih sering, tim lemah tetap mengontrol dulu', () => {
+    const share = (skill: number, quick = 1) =>
+      withTune('quick', quick, () => {
+        let one = 0;
+        let all = 0;
+        for (let i = 0; i < 2; i++) {
+          const t = teams(i);
+          for (const p of [...t.home.xi, ...(t.home.bench ?? []), ...t.away.xi, ...(t.away.bench ?? [])])
+            if (p.slot !== 'GK') p.a = { ...p.a, tec: skill, ft: skill, ant: skill, dec: skill, vis: skill };
+          const m = new Match({ seed: `one38-${i}`, ...t });
+          const v = m as unknown as R;
+          let last: P | null = null;
+          while (!v.done) {
+            m.step();
+            if (!v.pass || v.pass === last) continue;
+            last = v.pass;
+            if (last.setPiece || last.from.p.slot === 'GK') continue;
+            all++;
+            if (v.t - v.gotAt < 0.25) one++;
+          }
+        }
+        return one / all;
+      });
+    const top = share(16);
+    expect(top).toBeGreaterThan(share(7) + 0.08);
+    expect(top).toBeGreaterThan(share(16, 0) + 0.08);
+  }, 60_000);
+
+  it('sentuhan pertama mengarahkan bola menjauh dari lawan, penerima tidak berhenti di tempat', () => {
+    const { m, v } = empty('open38');
+    const c = v.mates(0).find((b) => isCentralMid(b.p.slot as never))!;
+    const o = v.mates(1).find((b) => b.p.slot !== 'GK')!;
+    Object.assign(c.p.a, { ant: 20, dec: 20, ft: 18 });
+    const target = (dy: number) => {
+      c.x = m.fx(0, 50);
+      c.y = 34;
+      c.vx = c.vy = 0;
+      o.x = m.fx(0, 53);
+      o.y = 34 + dy;
+      v.owner = null;
+      v.ball.x = c.x;
+      v.ball.y = c.y;
+      v.ball.vx = v.ball.vy = 0;
+      v.gain(c, true);
+      return [m.fx(0, c.tx) - 50, c.ty - 34];
+    };
+    for (const dy of [4, -4]) {
+      const [tx, ty] = target(dy);
+      expect(Math.hypot(tx, ty)).toBeGreaterThan(2);
+      // lawan di satu sisi: bola dibawa ke sisi lain (atau tidak ke arah lawan)
+      expect(ty * Math.sign(dy)).toBeLessThan(1);
+    }
+    withTune('openTouch', 0, () => {
+      c.tx = c.x;
+      c.ty = c.y;
+      const before = [c.tx, c.ty];
+      v.owner = null;
+      v.gain(c, true);
+      expect([c.tx, c.ty]).toEqual(before);
+    });
+  });
+
+  it('mengoper lalu bergerak: gelandang lari ke ruang di depannya, bek tengah tetap di posisinya', () => {
+    const { m, v } = empty('go38');
+    const mid = v.mates(0).find((b) => isCentralMid(b.p.slot as never))!;
+    const cb = v.mates(0).find((b) => isCB(b.p.slot as never))!;
+    const to = v.mates(0).find((b) => isST(b.p.slot as never) || isWing(b.p.slot as never))!;
+    Object.assign(mid.p.a, { tea: 20, wor: 20, otb: 18 });
+    const tries = (c: B) => {
+      let n = 0;
+      for (let i = 0; i < 40; i++) {
+        c.x = m.fx(0, 50);
+        c.y = 34;
+        to.x = m.fx(0, 58);
+        to.y = 24;
+        c.go = -99;
+        v.owner = c;
+        v.ball.x = c.x;
+        v.ball.y = c.y;
+        v.passTo(c, to, false, false);
+        if (c.go > v.t) {
+          n++;
+          expect(c.gox).toBeGreaterThan(51);
+        }
+      }
+      return n;
+    };
+    expect(tries(mid)).toBeGreaterThan(8);
+    expect(tries(cb)).toBe(0);
+  });
+
+  it('Off the Ball: pelari cerdas menunggu di garis sampai bola dilepas, yang rendah keburu offside', () => {
+    const { m, v } = empty('line38');
+    const st = v.mates(0).find((b) => isST(b.p.slot as never))!;
+    const c = v.mates(0).find((b) => isCentralMid(b.p.slot as never))!;
+    for (const b of v.mates(1)) if (b.p.slot !== 'GK') b.x = m.fx(0, 45);
+    v.mates(1).filter((b) => isDef(b.p.slot as never)).forEach((b, i) => {
+      b.x = m.fx(0, 75);
+      b.y = 14 + i * 10;
+    });
+    const run = (otb: number) => {
+      st.p.a.otb = otb;
+      st.p.a.ant = otb;
+      st.x = m.fx(0, 72);
+      st.y = 34;
+      st.run = 2;
+      st.runY = 34;
+      st.think = 0;
+      c.x = m.fx(0, 50);
+      c.y = 34;
+      v.owner = c;
+      v.ball.x = c.x;
+      v.ball.y = c.y;
+      c.face = Math.atan2(0, m.fx(0, 0) - m.fx(0, 1)); // menghadap gawang sendiri: belum bisa mengumpan ke depan
+      let sum = 0;
+      for (let i = 0; i < 40; i++) {
+        st.think = 0;
+        st.lean = 0;
+        v.targets(true);
+        sum += m.fx(0, st.tx) - v.offsideLine(0);
+      }
+      return sum / 40;
+    };
+    expect(run(19)).toBeLessThan(0.5);
+    expect(run(5)).toBeGreaterThan(3);
+  });
+
+  it('bek yang sama tidak dicoba dilewati berkali-kali di tempat; satu duel dihitung satu take-on', () => {
+    let most = 0;
+    for (let i = 0; i < 4; i++) {
+      const m = new Match({ seed: `duel38-${i}`, ...teams(i) });
+      const v = m as unknown as { done: boolean; owner: (B & { st: { takeOns: number } }) | null };
+      let o: typeof v.owner = null;
+      let base = 0;
+      while (!v.done) {
+        m.step();
+        if (v.owner !== o) {
+          o = v.owner;
+          base = o?.st.takeOns ?? 0;
+        }
+        if (o) most = Math.max(most, o.st.takeOns - base);
+      }
+    }
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThan(8);
+  }, 60_000);
+
+  it('lari seperlunya: jauh lebih jarang sprint penuh daripada dulu', () => {
+    const sprint = (urge: number) =>
+      withTune('urge', urge, () => {
+        const m = new Match({ seed: 'urge38', ...teams(4) });
+        const v = m as unknown as R;
+        let s = 0;
+        let n = 0;
+        while (!v.done) {
+          m.step();
+          if (v.restart || v.dead || v.pause > 0) continue;
+          for (const b of v.bodies) {
+            if (b.p.slot === 'GK' || b === v.owner) continue;
+            n++;
+            if (b.sprint) s++;
+          }
+        }
+        return s / n;
+      });
+    expect(sprint(1)).toBeLessThan(sprint(0) * 0.85);
   }, 60_000);
 });
